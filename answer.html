@@ -94,7 +94,6 @@
   .opt-btn.absent.on{border-color:var(--absent);background:var(--absent)}
   .opt-btn.pending.on{border-color:var(--pending);background:var(--pending)}
   .opt-btn.zoom.on{border-color:var(--ok);background:var(--ok)}
-  .opt-btn.koshoku{grid-column:1/-1}
   .opt-btn.koshoku.on{border-color:#2a4a9a;background:#2a4a9a}
   .sub{margin-top:12px;padding:12px;background:var(--blue-soft);border-radius:10px;display:none}
   .sub.on{display:block}
@@ -352,8 +351,8 @@ function render(){
   var n3 = nn();
   h += '<div class="step" data-need="attend"><div class="h"><span class="n">' + n3 + '</span><span class="t">会議の出欠</span><span class="req">必須</span></div><div class="grid">' +
        btn('attend','出席','') + btn('attend','遅参','') + btn('attend','出席（ZOOM）','zoom','ZOOM') +
-       btn('attend','欠席','absent') + btn('attend','未定','pending') + btn('attend','代理出席','', '代理') +
-       btn('attend','公職','koshoku','公職') +
+       btn('attend','公職','koshoku','公職') + btn('attend','欠席','absent') + btn('attend','未定','pending') +
+       btn('attend','代理出席','', '代理') +
        '</div>' +
        '<div class="sub' + (S.attend === '代理出席' ? ' on' : '') + '" id="proxy">' +
          '<label>代理者の氏名</label><input type="text" id="proxyName" value="' + esc(S.proxyName) + '" placeholder="例：前田 恭兵">' +
