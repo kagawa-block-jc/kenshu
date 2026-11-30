@@ -353,7 +353,7 @@ function render(){
   h += '<div class="step" data-need="attend"><div class="h"><span class="n">' + n3 + '</span><span class="t">会議の出欠</span><span class="req">必須</span></div><div class="grid">' +
        btn('attend','出席','') + btn('attend','遅参','') + btn('attend','出席（ZOOM）','zoom','ZOOM') +
        btn('attend','欠席','absent') + btn('attend','未定','pending') + btn('attend','代理出席','', '代理') +
-       btn('attend','公職','koshoku','公職で出席（議決権なし）') +
+       btn('attend','公職','koshoku','公職') +
        '</div>' +
        '<div class="sub' + (S.attend === '代理出席' ? ' on' : '') + '" id="proxy">' +
          '<label>代理者の氏名</label><input type="text" id="proxyName" value="' + esc(S.proxyName) + '" placeholder="例：前田 恭兵">' +
