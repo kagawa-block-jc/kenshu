@@ -283,7 +283,7 @@ function render(){
          '<div class="fr"><span class="fk">日時</span><span class="fv"><b class="big">' + esc(m.date) + '</b> <b class="big">' + esc(m.time) + '～</b></span></div>' +
          (m.gather ? '<div class="fr"><span class="fk">' + esc(m.gather.word || '集合') + '</span><span class="fv"><b class="acc">' + esc(m.gather.time) + '　' + esc(m.gather.label || '集合') + '</b>' + (m.gather.why ? '<small>' + esc(m.gather.why) + '</small>' : '') + '</span></div>' : '') +
          '<div class="fr"><span class="fk">会場</span><span class="fv">' + (m.place ? '<b>' + esc(m.place) + '</b>' : '追ってご案内') + '</span></div>' +
-         (hasParty ? '<div class="fr"><span class="fk">' + esc(m.partyName || '懇親会') + '</span><span class="fv"><b>' + esc(m.partyTime || '会議終了後') + '</b>' + (m.partyFee ? '<small>会費 ¥' + Number(m.partyFee).toLocaleString() + '</small>' : '') + '</span></div>' : '') +
+         (hasParty ? '<div class="fr"><span class="fk">' + esc(m.partyName || '懇親会') + '</span><span class="fv"><b>' + esc(m.partyTime || '会議終了後') + (m.partyPlace ? '　' + esc(m.partyPlace) : '') + '</b>' + (m.partyFee ? '<small>会費 ¥' + Number(m.partyFee).toLocaleString() + '</small>' : '') + '</span></div>' : '') +
          (m.dress ? '<div class="fr"><span class="fk">服装</span><span class="fv">' + esc(m.dress) + '</span></div>' : '') +
          (m.deadline ? '<div class="fr"><span class="fk">回答締切</span><span class="fv"><b class="red">' + esc(m.deadline) + '</b></span></div>' : '') +
        '</div>' +
