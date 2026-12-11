@@ -79,6 +79,28 @@
   .modal .mb{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
   .modal .mf{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
   .f{display:flex;flex-direction:column;gap:4px}
+  /* 会議の登録画面：まとまりごとに色分け・文字を大きく */
+  .modal .mb.mform{display:block;padding:14px 16px}
+  .mform .flegend{font-size:13px;color:var(--sub);margin-bottom:10px;line-height:1.7}
+  .mform .rq,.mform .rc{display:inline-block;font-size:11.5px;font-weight:900;border-radius:5px;padding:1px 7px;margin-left:4px;vertical-align:1px}
+  .mform .rq{background:#d93025;color:#fff}
+  .mform .rc{background:#fff;color:#d93025;border:1.5px solid #d93025}
+  .mform .fs{--c:#1a56db;--bg:#f3f7ff;border-left:6px solid var(--c);background:var(--bg);border-radius:10px;padding:12px 14px 14px;margin-bottom:12px}
+  .mform .fs.s2{--c:#188038;--bg:#f1faf3}.mform .fs.s3{--c:#e37400;--bg:#fff7ec}.mform .fs.s4{--c:#c5221f;--bg:#fef3f2}
+  .mform .fs.s5{--c:#7b3fb5;--bg:#f8f3fd}.mform .fs.s6{--c:#b7950b;--bg:#fffbe6}.mform .fs.s7,.mform .fs.s8{--c:#7b8794;--bg:#f5f6f8}
+  .mform .fs h4{margin:0 0 10px;font-size:16px;color:var(--c);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .mform .fs h4 small,.mform .fs summary small{font-size:12.5px;font-weight:500;color:var(--sub)}
+  .mform details.fs > summary{cursor:pointer;font-size:16px;color:var(--c);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;list-style:none}
+  .mform details.fs > summary::-webkit-details-marker{display:none}
+  .mform details.fs > summary:before{content:"▸";font-weight:900}.mform details.fs[open] > summary:before{content:"▾"}
+  .mform details.fs[open] > summary{margin-bottom:10px}
+  .mform .fg{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+  .mform .f label{font-size:14px;color:var(--ink);font-weight:700}
+  .mform .f input,.mform .f select,.mform .f textarea{font-size:16px;padding:10px 12px;background:#fff}
+  .mform .f .hint{font-size:12.5px;line-height:1.55}
+  .mform .f.bad input,.mform .f.bad select{border-color:#d93025;background:#fff5f4}
+  .mform.noparty .pty{display:none}
+  @media (max-width:640px){.mform .fg{grid-template-columns:1fr}}
   .f.wide{grid-column:1/-1}
   .f label{font-size:12px;color:var(--sub);font-weight:700}
   .f input,.f select,.f textarea{padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;width:100%}
@@ -354,7 +376,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-11-28-1';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-11-2';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -587,7 +609,9 @@ function viewMeetings(){
 function meetingForm(m){
   m = m || {};
   var types = D.types.map(function(t){ return '<option' + (m['会議種別']===t.name?' selected':'') + '>' + esc(t.name) + '</option>'; }).join('');
-  var f = function(label, key, type, extra){ return '<div class="f' + (extra&&extra.wide?' wide':'') + '"><label>' + label + '</label><input id="f_' + key + '" type="' + (type||'text') + '" value="' + esc(m[key]||'') + '"' + (extra&&extra.ph?' placeholder="'+esc(extra.ph)+'"':'') + (extra&&extra.ro?' readonly':'') + '>' + (extra&&extra.hint?'<div class="hint">'+extra.hint+'</div>':'') + '</div>'; };
+  var sec = function(c, title, note){ return '<section class="fs ' + c + '"><h4>' + title + '<small>' + note + '</small></h4><div class="fg">'; };
+  var fold = function(c, title, note, open){ return '<details class="fs ' + c + '"' + (open ? ' open' : '') + '><summary><b>' + title + '</b><small>' + note + '</small></summary><div class="fg">'; };
+  var f = function(label, key, type, extra){ return '<div class="f' + (extra&&extra.wide?' wide':'') + (extra&&extra.cls?' '+extra.cls:'') + '"><label>' + label + '</label><input id="f_' + key + '" type="' + (type||'text') + '" value="' + esc(m[key]||'') + '"' + (extra&&extra.ph?' placeholder="'+esc(extra.ph)+'"':'') + (extra&&extra.ro?' readonly':'') + '>' + (extra&&extra.hint?'<div class="hint">'+extra.hint+'</div>':'') + '</div>'; };
   /* 過去の値を再利用できる欄（場所・服装・URL）：入力＋「過去から選ぶ」＋候補リスト。URLは新しい値のとき「使い回す／この会議だけ」を聞く */
   var fp = function(label, key, extra){
     var list = (D.presets && D.presets[key]) || [];
@@ -601,20 +625,66 @@ function meetingForm(m){
   };
   return '<div class="mh"><h3>' + (m._row ? '会議を編集' : '会議を追加') + '</h3><button class="btn s" id="mClose">閉じる</button></div>' +
     '<div class="err" id="mErr"></div>' +
-    '<div class="mb">' +
-    f('会議ID（半角英数）', '会議ID', 'text', {ph:'空欄でOK（自動で付きます）', ro: !!m._row, hint: m._row ? 'IDは後から変更できません' : '空欄なら自動で付きます。決まった付け方があるときだけ入れる（例：YYK002）'}) +
-    '<div class="f"><label>会議種別</label><select id="f_会議種別">' + types + '</select></div>' +
-    f('会議名', '会議名', 'text', {wide:true, ph:'例：第2回役員予定者会議'}) +
-    f('開催日', '開催日', 'date') + f('開始時刻', '開始時刻', 'time') +
+    '<div class="mb mform">' +
+    '<div class="flegend"><span class="rq">必須</span> は入れないと保存できません。<span class="rc">入力推奨</span> は、あとからでも入れられます。色の付いていない欄は任意です。</div>' +
+    // ① 基本（青）
+    sec('s1', '① 基本', 'いつ・どこで・何の会議か') +
+    '<div class="f"><label>会議種別 <span class="rq">必須</span></label><select id="f_会議種別">' + types + '</select></div>' +
+    f('会議名 <span class="rq">必須</span>', '会議名', 'text', {wide:true, ph:'例：第2回役員予定者会議'}) +
+    f('開催日 <span class="rq">必須</span>', '開催日', 'date') + f('開始時刻 <span class="rq">必須</span>', '開始時刻', 'time') +
+    fp('場所 <span class="rc">入力推奨</span>', '場所', {wide:true, ph:'例：高松商工会議所 2階 大ホール', hint:'未定なら空欄でOK（決まったら入れる）'}) +
+    '</div></section>' +
+    // ② 回答・案内（緑）
+    sec('s2', '② 出欠の回答', '締切と服装（案内文に入ります）') +
+    f('回答締切 <span class="rc">入力推奨</span>', '回答締切', 'date', {hint:'空欄＝案内文に締切を書かない'}) + fp('服装', '服装', {ph:'例：スマートカジュアル'}) +
+    '</div></section>' +
+    // ③ 懇親会（オレンジ）
+    sec('s3', '③ 懇親会', '「有」にすると、店・時間・会費の欄が出ます') +
+    '<div class="f"><label>懇親会（ある・なし） <span class="rc">入力推奨</span></label><select id="f_懇親会"><option value="">無</option><option value="有"' + (m['懇親会']==='有'?' selected':'') + '>有</option></select></div>' +
+    (D.isAdmin ? f('懇親会費（円）', '懇親会費', 'number', {cls:'pty'}) : '') +
+        '<div class="f wide pty"><label>懇親会場（店名）</label><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="f_懇親会場" list="venueList" value="' + esc(m['懇親会場']||'') + '" placeholder="店名を入れる（例：高松くるみ 本店）" style="flex:1 1 200px"><button type="button" class="btn" id="f_venuePick" style="white-space:nowrap">候補から選ぶ</button><button type="button" class="btn" id="f_venueDetail" style="white-space:nowrap">店の詳細（URL・住所など）</button></div><datalist id="venueList">' + (D.venues||[]).map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div id="venuePickBox" style="display:none;margin-top:6px;border:1.5px solid var(--line);border-radius:8px;max-height:220px;overflow:auto"></div>' +
+      '<div id="venueDetailBox" style="display:none;margin-top:8px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:8px;background:#fafbfd"><div style="font-weight:700;font-size:13px;margin-bottom:6px">店の詳細 <span class="muted" style="font-weight:400">— 入れておくと閲覧ページに「お店のサイト」が出て、「懇親会場」タブにも保存されます</span></div>' +
+        '<div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">' +
+        '<div class="f wide" style="grid-column:1/-1"><label>お店のURL（食べログ・ホットペッパー・公式サイト）</label><input id="vd_publicUrl" type="url" placeholder="https://tabelog.com/…"></div>' +
+        '<div class="f"><label>エリア（だいたいの場所）</label><input id="vd_area" placeholder="例：鍛冶屋町／瓦町"></div>' +
+        '<div class="f"><label>住所（地図リンク用）</label><input id="vd_address" placeholder="例：高松市鍛冶屋町4-3"></div>' +
+        '<div class="f"><label>電話</label><input id="vd_tel" placeholder="例：087-000-0000"></div>' +
+        '<div class="f"><label>予算目安</label><input id="vd_budget" placeholder="例：5,000円／人（飲み放題込）"></div>' +
+        '<div class="f"><label>人数目安</label><input id="vd_capacity" placeholder="例：20〜40名"></div>' +
+        '<div class="f wide" style="grid-column:1/-1"><label>メモ（予約名・コース内容・注意点）</label><input id="vd_memo" placeholder="例：予約名 香川ブロック／コース4,500円＋飲み放題"></div>' +
+        '</div></div>' +
+'<div class="hint">ここは店名だけでOK。URL・住所・予算は「店の詳細」から（オンラインURL欄ではありません）' + ((D.settings['組織区分']||'ブロック') !== '委員会' ? '。<b style="color:var(--ink)">会員会議所会議の懇親会は、個室か座敷のある店が好ましい</b>（理事長の挨拶・LOMごとの話ができるように）' : '') + '</div></div>' +
+    f('懇親会の時間（任意）', '懇親会の時間', 'text', {cls:'pty', ph:'例：12:15〜13:30', hint:'空欄＝「会議終了後」と出る'}) +
+    f('懇親会の呼び方（任意）', '懇親会の名称', 'text', {cls:'pty', ph:'空欄＝懇親会（例：ランチ懇親会）', hint:'出欠状況ページ・回答ページ・お知らせ文の「懇親会」がこの名前になる'}) +
+    (D.isAdmin ? (function(){ var cv = String(m['キャンセル料']||'').trim(), mode = cv === '全額' ? '全額' : cv === '未定' ? '未定' : (cv === '取らない' || cv === 'なし') ? '取らない' : (cv && /\d/.test(cv)) ? '金額' : '';
+      return '<div class="f wide pty" id="cancelBox"><label>懇親会のキャンセル料（懇親会ありのときだけ）</label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">' +
+        '<select id="f_キャンセル料mode"><option value=""' + (mode==='' ? ' selected' : '') + '>選択しない（案内文に書かない）</option><option value="取らない"' + (mode==='取らない' ? ' selected' : '') + '>取らない</option><option value="未定"' + (mode==='未定' ? ' selected' : '') + '>未定（会場が決まるまで）</option><option value="全額"' + (mode==='全額' ? ' selected' : '') + '>懇親会費の全額</option><option value="金額"' + (mode==='金額' ? ' selected' : '') + '>金額を指定</option></select>' +
+        '<input id="f_キャンセル料額" type="number" value="' + (mode==='金額' ? esc(cv.replace(/[^0-9]/g,'')) : '') + '" placeholder="金額（円）" style="' + (mode==='金額' ? '' : 'display:none') + '">' +
+        '<input id="f_キャンセル期限" type="datetime-local" value="' + esc(String(m['キャンセル期限']||'').replace(' ', 'T')) + '" style="' + ((mode && mode !== '未定' && mode !== '取らない') ? '' : 'display:none') + '">' +
+'</div><div class="hint">期限は空欄＝開催日の前日17:00。設定すると案内文に「キャンセルは○/○ ○時までに」の1行が入り、期限後に欠席へ変えた人は受付シートで「キャンセル料 対象」になります</div></div>'; })() : '') +
+    '</div></section>' +
+    // ④ お金（管理者だけ・赤）
+    (D.isAdmin ? sec('s4', '④ 会費', '当日集めるお金（管理者だけに見えます）') +
+      f('会議費（円）', '会議費', 'number', {ph:'集めないなら空欄'}) + f('その他費（円）', 'その他費', 'number', {ph:'登録料など。無ければ空欄'}) + f('その他費の名目', 'その他費名目', 'text', {ph:'例：登録料'}) +
+      '</div></section>' : '') +
+    // ⑤ 資料・オンライン（紫）
+    sec('s5', '⑤ 資料・オンライン', 'アジェンダ・ZOOM・配る資料（直前に入れてもOK）') +
+    fp('アジェンダURL', 'アジェンダURL', {wide:true, ph:'未定なら空欄'}) +
+    fp('オンラインURL（Zoom・Meetなど会議に参加するためのURL）', 'オンラインURL', {wide:true, ph:'https://zoom.us/j/…（オンライン参加がなければ空欄。お店のURLはここではなく「店の詳細」へ）'}) +
+    '<div class="f wide"><label>資料のリンク（1行に1つ・任意）</label><textarea id="f_資料" rows="3" placeholder="例：\n案内文｜https://drive.google.com/…\n議案｜https://…\n議事録｜https://…">' + esc(m['資料']||'') + '</textarea><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" id="docPick">ファイルを選んで追加</button><input type="file" id="docFile" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.txt,.csv" style="display:none"><span class="muted" id="docMsg" style="font-size:12px">案内文・議事次第・議案など（Word・PDF・Excel・画像、15MBまで）</span></div><div class="hint">ファイルを選ぶと団体のドライブに入り、上の欄に「名前｜URL」が足されます（すでにあるURLは自分で書いてもよい）。出欠状況ページの会場の欄にボタンが出ます。会議が終わったあとも「これまでの資料」に残るので、出られなかった人が見られます。追加した資料は、リンクを知っている人が見られます</div></div>' +
+    (D.agendaOn || String(m['議題']||'').trim() ? '<div class="f wide"><label>議題（1行に1つ・任意）</label><textarea id="f_議題" rows="4" placeholder="例：\n委員会方針\n年間目標\n各事業役割分担">' + esc(m['議題']||'') + '</textarea><div class="hint">アジェンダURLがない会議で、出欠状況ページとお知らせ文に出ます。先頭の「・」は不要</div></div>' : '') +
+    '<div class="f wide"><label>備考（回答・閲覧ページに表示）</label><textarea id="f_備考">' + esc(m['備考']||'') + '</textarea></div>' +
+    '</div></section>' +
+    // ⑥ 運営メモ（黄）
+    sec('s6', '⑥ 運営メモ', '幹事だけに見えるメモ') +
+    '<div class="f wide"><label>運営メモ：会議までに控えておくこと（幹事だけに見える・1行に1つ）</label><textarea id="f_運営メモ" rows="5" placeholder="例：\n11月例会の協力依頼を各LOMへ　https://…\n\n日本JC運動方針説明会の動画放映（11/25までの会議で）\nhttps://youtu.be/…">' + esc(m['運営メモ']||'') + '</textarea><div class="hint">報告・依頼事項や資料・動画のURL。項目の間は空行で区切る（1項目が複数行でもよい）。会議カードの黄色い欄から足すこともできる。並べ替え・削除はここで</div></div>' +
+    '</div></section>' +
+    // ⑦ 細かい設定（灰・ふだんは畳んでおく）
+    fold('s7', '⑦ 細かい設定', 'ふだんは開かなくてOK（集合時刻・行事・プロジェクト・担当者など）', !!(m['集合時刻'] || m['行事'] || m['プロジェクト'] || m['担当者'] || m['カウント'] || m['受付開始日'])) +
     f('集合時刻（任意）', '集合時刻', 'time', {hint:'開始より前に集まってほしいとき（動画放映・委員会PRなど）。案内文・閲覧ページ・カレンダーに出る'}) +
     f('集合の理由（任意）', '集合の理由', 'text', {ph:'例：運動方針説明会の動画放映のため／委員会PRのため'}) +
     '<div class="f"><label>集合時刻の呼び方</label><select id="f_集合の表記"><option value=""' + (m['集合の表記'] === '受付' ? '' : ' selected') + '>集合（例：10:30 集合）</option><option value="受付"' + (m['集合の表記'] === '受付' ? ' selected' : '') + '>受付（例：受付 10:30〜11:00）</option></select><div class="hint">上の「集合時刻」を、案内文やページでどう呼ぶか。式典・訪問など受付の時間を案内するときは「受付」</div></div>' +
-    fp('場所', '場所', {wide:true, ph:'例：高松商工会議所 2階 大ホール'}) +
-    (D.agendaOn || String(m['議題']||'').trim() ? '<div class="f wide"><label>議題（1行に1つ・任意）</label><textarea id="f_議題" rows="4" placeholder="例：\n委員会方針\n年間目標\n各事業役割分担">' + esc(m['議題']||'') + '</textarea><div class="hint">入れると案内文に「議題」が入り、閲覧ページの会場の下にも出ます。先頭の「・」は不要</div></div>' : '') +
-    (D.projectTab ? '<div class="f"><label>プロジェクト名（任意）</label><input id="f_プロジェクト" list="projListM" value="' + esc(m['プロジェクト']||'') + '" placeholder="例：○○小委員会／地区大会準備"><datalist id="projListM">' + projectNames().map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div class="hint">小委員会やプロジェクトの会議に付けると、その小委員会の予定としてまとまり、案内文のURLもその小委員会用になります（登録は「プロジェクト」タブ）</div></div>' : '') +
-    '<div class="f"><label>担当者（任意）</label><input id="f_担当者" list="ownerList" value="' + esc(m['担当者']||'') + '" placeholder="空欄＝表示しない"><datalist id="ownerList">' + (D.members||[]).filter(function(p){ return String(p['権限']||'').trim(); }).map(function(p){ return '<option value="' + esc(p['氏名']) + '">' + esc(p['権限']) + '</option>'; }).join('') + '</datalist><div class="hint">この会議の運営を任せる人。入れるとカードに「担当：○○」と出る</div></div>' +
-    '<div class="f"><label>懇親会</label><select id="f_懇親会"><option value="">無</option><option value="有"' + (m['懇親会']==='有'?' selected':'') + '>有</option></select></div>' +
-    (function(){
+        (function(){
       var rows = String(m['行事'] || '').split(/\r?\n/).map(function(l){ return l.split(/[｜|]/).map(function(x){ return x.trim(); }); }).filter(function(a){ return a[0]; });
       var one = function(i){ var a = rows[i] || []; var st = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:14px;min-width:0';
         var lb = function(t){ return '<span style="display:block;font-size:11.5px;font-weight:700;color:var(--sub);margin-bottom:2px">' + t + '</span>'; };
@@ -629,38 +699,17 @@ function meetingForm(m){
         '<textarea id="f_行事" style="display:none">' + esc(m['行事'] || '') + '</textarea>' +
         '<div class="hint">入れると、回答ページでその行事の出欠（出席／欠席）も一緒に答えてもらえる。「対象の役職」は、役職がその言葉と同じ人だけに出す（カンマや「・」で区切る。空欄＝この会議の対象者全員）。「会長」は副会長・直前会長には当たらない。下に出る名前で確かめる。会費を入れると、出席と答えた人の受付シートの「その他費」に入る（集金しないなら空欄）</div></details>';
     })() +
-    f('懇親会の呼び方（任意）', '懇親会の名称', 'text', {ph:'空欄＝懇親会（例：ランチ懇親会）', hint:'案内文・出欠状況ページ・回答ページの「懇親会」がこの名前になる'}) +
-    f('懇親会の時間（任意）', '懇親会の時間', 'text', {ph:'例：12:15〜13:30', hint:'空欄＝案内文は「会議終了後に開催」'}) +
-    '<div class="f wide"><label>懇親会場（店名）</label><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="f_懇親会場" list="venueList" value="' + esc(m['懇親会場']||'') + '" placeholder="店名を入れる（例：高松くるみ 本店）" style="flex:1 1 200px"><button type="button" class="btn" id="f_venuePick" style="white-space:nowrap">候補から選ぶ</button><button type="button" class="btn" id="f_venueDetail" style="white-space:nowrap">店の詳細（URL・住所など）</button></div><datalist id="venueList">' + (D.venues||[]).map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div id="venuePickBox" style="display:none;margin-top:6px;border:1.5px solid var(--line);border-radius:8px;max-height:220px;overflow:auto"></div>' +
-      '<div id="venueDetailBox" style="display:none;margin-top:8px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:8px;background:#fafbfd"><div style="font-weight:700;font-size:13px;margin-bottom:6px">店の詳細 <span class="muted" style="font-weight:400">— 入れておくと閲覧ページに「お店のサイト」が出て、「懇親会場」タブにも保存されます</span></div>' +
-        '<div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">' +
-        '<div class="f wide" style="grid-column:1/-1"><label>お店のURL（食べログ・ホットペッパー・公式サイト）</label><input id="vd_publicUrl" type="url" placeholder="https://tabelog.com/…"></div>' +
-        '<div class="f"><label>エリア（だいたいの場所）</label><input id="vd_area" placeholder="例：鍛冶屋町／瓦町"></div>' +
-        '<div class="f"><label>住所（地図リンク用）</label><input id="vd_address" placeholder="例：高松市鍛冶屋町4-3"></div>' +
-        '<div class="f"><label>電話</label><input id="vd_tel" placeholder="例：087-000-0000"></div>' +
-        '<div class="f"><label>予算目安</label><input id="vd_budget" placeholder="例：5,000円／人（飲み放題込）"></div>' +
-        '<div class="f"><label>人数目安</label><input id="vd_capacity" placeholder="例：20〜40名"></div>' +
-        '<div class="f wide" style="grid-column:1/-1"><label>メモ（予約名・コース内容・注意点）</label><input id="vd_memo" placeholder="例：予約名 香川ブロック／コース4,500円＋飲み放題"></div>' +
-        '</div></div>' +
-      '<div class="hint">ここは店名だけでOK。URL・住所・予算は「店の詳細」から（オンラインURL欄ではありません）' + ((D.settings['組織区分']||'ブロック') !== '委員会' ? '。<b style="color:var(--ink)">会員会議所会議の懇親会は、個室か座敷のある店が好ましい</b>（理事長の挨拶・LOMごとの話ができるように）' : '') + '</div></div>' +
-    (D.isAdmin ? f('会議費（円）', '会議費', 'number') + f('懇親会費（円）', '懇親会費', 'number') + f('その他費（円）', 'その他費', 'number', {ph:'登録料など。無ければ空欄'}) + f('その他費の名目', 'その他費名目', 'text', {ph:'例：登録料'}) : '') +
-    (D.isAdmin ? (function(){ var cv = String(m['キャンセル料']||'').trim(), mode = cv === '全額' ? '全額' : cv === '未定' ? '未定' : (cv === '取らない' || cv === 'なし') ? '取らない' : (cv && /\d/.test(cv)) ? '金額' : '';
-      return '<div class="f wide" id="cancelBox"><label>懇親会のキャンセル料（懇親会ありのときだけ）</label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">' +
-        '<select id="f_キャンセル料mode"><option value=""' + (mode==='' ? ' selected' : '') + '>選択しない（案内文に書かない）</option><option value="取らない"' + (mode==='取らない' ? ' selected' : '') + '>取らない</option><option value="未定"' + (mode==='未定' ? ' selected' : '') + '>未定（会場が決まるまで）</option><option value="全額"' + (mode==='全額' ? ' selected' : '') + '>懇親会費の全額</option><option value="金額"' + (mode==='金額' ? ' selected' : '') + '>金額を指定</option></select>' +
-        '<input id="f_キャンセル料額" type="number" value="' + (mode==='金額' ? esc(cv.replace(/[^0-9]/g,'')) : '') + '" placeholder="金額（円）" style="' + (mode==='金額' ? '' : 'display:none') + '">' +
-        '<input id="f_キャンセル期限" type="datetime-local" value="' + esc(String(m['キャンセル期限']||'').replace(' ', 'T')) + '" style="' + ((mode && mode !== '未定' && mode !== '取らない') ? '' : 'display:none') + '">' +
-        '</div><div class="hint">期限は空欄＝開催日の前日17:00。設定すると案内文に「キャンセルは○/○ ○時までに」の1行が入り、期限後に欠席へ変えた人は受付シートで「キャンセル料 対象」になります</div></div>'; })() : '') +
-    '<div class="f"><label>出席率カウント（この会議だけの個別設定）</label><input id="f_カウント" list="countList" value="' + esc(m['カウント']||'') + '" placeholder="空欄＝種別の設定どおり"><datalist id="countList"><option value="する"><option value="しない">' + D.types.map(function(t){ return t.group||''; }).concat(['会議','例会','委員会','渉外']).filter(function(v,i,a){ return v && v!=='なし' && a.indexOf(v)===i; }).map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div class="hint">「しない」＝出欠記録のみ／「する」＝種別の枠でカウント／区分名（例：委員会）＝その枠でカウント</div></div>' +
-    f('回答締切', '回答締切', 'date') + fp('服装', '服装', {ph:'例：スマートカジュアル'}) +
+    (D.projectTab ? '<div class="f"><label>プロジェクト名（任意）</label><input id="f_プロジェクト" list="projListM" value="' + esc(m['プロジェクト']||'') + '" placeholder="例：○○小委員会／地区大会準備"><datalist id="projListM">' + projectNames().map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div class="hint">小委員会やプロジェクトの会議に付けると、その小委員会の予定としてまとまり、案内文のURLもその小委員会用になります（登録は「プロジェクト」タブ）</div></div>' : '') +
+    '<div class="f"><label>担当者（任意）</label><input id="f_担当者" list="ownerList" value="' + esc(m['担当者']||'') + '" placeholder="空欄＝表示しない"><datalist id="ownerList">' + (D.members||[]).filter(function(p){ return String(p['権限']||'').trim(); }).map(function(p){ return '<option value="' + esc(p['氏名']) + '">' + esc(p['権限']) + '</option>'; }).join('') + '</datalist><div class="hint">この会議の運営を任せる人。入れるとカードに「担当：○○」と出る</div></div>' +
     f('受付開始日（任意）', '受付開始日', 'date', {hint:'この日までは閲覧・回答・案内に出さない（先の会議を登録しておく用）。空欄＝今から受付'}) +
-    fp('オンラインURL（Zoom・Meetなど会議に参加するためのURL）', 'オンラインURL', {wide:true, ph:'https://zoom.us/j/…（オンライン参加がなければ空欄。お店のURLはここではなく「店の詳細」へ）'}) +
-    fp('アジェンダURL', 'アジェンダURL', {wide:true, ph:'未定なら空欄'}) +
-    '<div class="f wide"><label>資料のリンク（1行に1つ・任意）</label><textarea id="f_資料" rows="3" placeholder="例：\n案内文｜https://drive.google.com/…\n議案｜https://…\n議事録｜https://…">' + esc(m['資料']||'') + '</textarea><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" id="docPick">ファイルを選んで追加</button><input type="file" id="docFile" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.txt,.csv" style="display:none"><span class="muted" id="docMsg" style="font-size:12px">案内文・議事次第・議案など（Word・PDF・Excel・画像、15MBまで）</span></div><div class="hint">ファイルを選ぶと団体のドライブに入り、上の欄に「名前｜URL」が足されます（すでにあるURLは自分で書いてもよい）。出欠状況ページの会場の欄にボタンが出て、案内文にも入ります。会議が終わったあとも「これまでの資料」に残るので、出られなかった人が見られます。追加した資料は、リンクを知っている人が見られます</div></div>' +
-    '<div class="f wide"><label>備考（回答・閲覧ページに表示）</label><textarea id="f_備考">' + esc(m['備考']||'') + '</textarea></div>' +
-    '<div class="f wide"><label>運営メモ：会議までに控えておくこと（幹事だけに見える・1行に1つ）</label><textarea id="f_運営メモ" rows="5" placeholder="例：\n11月例会の協力依頼を各LOMへ　https://…\n\n日本JC運動方針説明会の動画放映（11/25までの会議で）\nhttps://youtu.be/…">' + esc(m['運営メモ']||'') + '</textarea><div class="hint">報告・依頼事項や資料・動画のURL。項目の間は空行で区切る（1項目が複数行でもよい）。会議カードの黄色い欄から足すこともできる。並べ替え・削除はここで</div></div>' +
-    '<div class="f wide" style="border-top:1px dashed var(--line);padding-top:12px;margin-top:4px"><label style="font-size:14px">会議のふりかえり（終わった後に記入。「引継ぎメモ」に並びます）</label></div>' +
+    '<div class="f"><label>出席率カウント（この会議だけの個別設定）</label><input id="f_カウント" list="countList" value="' + esc(m['カウント']||'') + '" placeholder="空欄＝種別の設定どおり"><datalist id="countList"><option value="する"><option value="しない">' + D.types.map(function(t){ return t.group||''; }).concat(['会議','例会','委員会','渉外']).filter(function(v,i,a){ return v && v!=='なし' && a.indexOf(v)===i; }).map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div class="hint">「しない」＝出欠記録のみ／「する」＝種別の枠でカウント／区分名（例：委員会）＝その枠でカウント</div></div>' +
+    f('会議ID（半角英数）', '会議ID', 'text', {ph:'空欄でOK（自動で付きます）', ro: !!m._row, hint: m._row ? 'IDは後から変更できません' : '空欄なら自動で付きます。決まった付け方があるときだけ入れる（例：YYK002）'}) +
+    '</div></details>' +
+    // ⑧ ふりかえり（会議のあと）
+    fold('s8', '⑧ 会議のふりかえり', '終わった後に記入（「引継ぎメモ」に並びます）', !!(m['終了時刻'] || m['懇親会開始（実際）'] || m['ふりかえり'])) +
     f('終了時刻（実際）', '終了時刻', 'time', {hint:'開始〜終了で所要時間が出ます'}) + f('懇親会の開始（実際）', '懇親会開始（実際）', 'time', {hint:'店に伝えた時刻とのずれが分かるように'}) +
     '<div class="f wide"><label>気づき・申し送り（1行に1つ）</label><textarea id="f_ふりかえり" rows="4" placeholder="例：\n議題3つで1時間30分では足りなかった。会員会議所会議は2時間みておく\n店に「前後30分ずれるかも」と伝えておいたので遅延に対応できた">' + esc(m['ふりかえり']||'') + '</textarea><div class="hint">書いた言葉がそのまま引継ぎメモに並ぶ。次の事務局が読んで分かる書き方で</div></div>' +
+    '</div></details>' +
     '</div>' +
     '<div class="mf"><button class="btn" id="mCancel">キャンセル</button><button class="btn p" id="mSave">保存</button></div>';
 }
@@ -668,6 +717,9 @@ function openMeeting(row, pre){
   if(!EXTRAS){ toast('候補データを読み込み中…'); return loadExtras(function(){ openMeeting(row, pre); }); }
   var m = row ? D.meetings.filter(function(x){ return x._row == row; })[0] : (pre || null);   // pre＝日程調整などからの初期値（新規）
   showModal(meetingForm(m));
+  // 懇親会が「無」のときは、店・時間・会費・キャンセル料の欄をしまう
+  (function(){ var ps = document.getElementById('f_懇親会'), mf = document.querySelector('.mform'); if(!ps || !mf) return; var pt = function(){ mf.classList.toggle('noparty', ps.value !== '有'); }; ps.addEventListener('change', pt); pt(); })();
+  (function(){ var mf = document.querySelector('.mform'); if(mf) mf.addEventListener('input', function(e){ var b = e.target.closest && e.target.closest('.f.bad'); if(b && String(e.target.value || '').trim()) b.classList.remove('bad'); }); })();   // 入れたら赤を消す
   var cm = document.getElementById('f_キャンセル料mode'); if(cm) cm.onchange = function(){ document.getElementById('f_キャンセル料額').style.display = cm.value === '金額' ? '' : 'none'; document.getElementById('f_キャンセル期限').style.display = (cm.value && cm.value !== '未定' && cm.value !== '取らない') ? '' : 'none'; if(cm.value && cm.value !== '取らない' && document.getElementById('f_懇親会').value !== '有') toast('懇親会を「有」にしてください'); };
   // 資料：ファイルを選ぶ → 団体のドライブに置く → 「名前｜URL」を欄に足す（1つずつ順番に送る）
   var dp = document.getElementById('docPick'), df = document.getElementById('docFile');
@@ -722,6 +774,11 @@ function openMeeting(row, pre){
     var keys = ['会議ID','会議種別','会議名','開催日','開始時刻','場所','プロジェクト','担当者','懇親会','懇親会場','会議費','懇親会費','その他費','その他費名目','カウント','回答締切','受付開始日','服装','オンラインURL','アジェンダURL','資料','議題','備考','運営メモ','集合時刻','集合の理由','集合の表記','行事','懇親会の名称','懇親会の時間','終了時刻','懇親会開始（実際）','ふりかえり'];
     var data = { _row: m ? m._row : 0, _memoOrig: m ? String(m['運営メモ'] || '') : '' };   // 開いたときの運営メモ（他の人がその間に足した分を消さないため）
     keys.forEach(function(k){ var el = document.getElementById('f_' + k); if(el) data[k] = el.value; });
+    // 必須：会議名・開催日・開始時刻（空の欄を赤くして、そこまで戻す）
+    var lack = [];
+    ['会議名','開催日','開始時刻'].forEach(function(k){ var el = document.getElementById('f_' + k); if(!el) return; var box = el.closest('.f'); var empty = !String(el.value || '').trim(); if(box) box.classList.toggle('bad', empty); if(empty) lack.push(k); });
+    if(lack.length){ showErr('「' + lack.join('」「') + '」を入れてください（赤くなっている欄です）'); var first = document.getElementById('f_' + lack[0]); if(first) setTimeout(function(){ first.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { first.focus({ preventScroll: true }); } catch(x){} }, 50); return; }
+    (function(){ var me = document.getElementById('mErr'); if(me){ me.textContent = ''; me.classList.remove('on'); } })();   // 前のエラー表示を消す
     var cm = document.getElementById('f_キャンセル料mode');
     if(cm){ var cmode = cm.value; data['キャンセル料'] = cmode === '全額' ? '全額' : cmode === '未定' ? '未定' : cmode === '取らない' ? '取らない' : cmode === '金額' ? String(document.getElementById('f_キャンセル料額').value || '').trim() : '';
       data['キャンセル期限'] = (cmode && cmode !== '未定' && cmode !== '取らない') ? String(document.getElementById('f_キャンセル期限').value || '').replace('T', ' ') : '';
@@ -1569,23 +1626,27 @@ function viewScenario(){
   var h = '<div class="card" style="padding:16px 20px;margin-bottom:12px">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><b style="font-size:15px">' + esc(SC.meeting) + '　会議シナリオ</b><span class="muted" style="font-size:12.5px;margin-left:10px">' + esc(SC.date) + ' ' + esc(SC.time) + '～' + (SC.saved ? '　保存済み（' + esc(SC.updated) + '）' : '　未保存（テンプレから自動生成）') + '</span></div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:13px;margin-right:4px">シナリオ：</b><button class="btn" id="scRegen">入力からテンプレを作り直す</button><button class="btn p" id="scSave">シナリオを保存</button><button class="btn p" id="scView" style="background:var(--ok);border-color:var(--ok)">シナリオを読む（スマホ向け）</button><button class="btn" id="scPrint">シナリオを印刷（PC）</button><button class="btn" id="scCopy">全文コピー</button><button class="btn" id="scDoc">Googleドキュメントに作る</button></div>' +
+    (SC.isIinkai ? '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><b style="font-size:13px;margin-right:4px">議事次第（アジェンダ）：</b><button class="btn p" id="agDoc">議事次第をつくる（Googleドキュメント）</button><button class="btn" id="agCopy">議事次第を文字でコピー</button><span class="muted" style="font-size:12px">下の次第の並びと、議題・報告依頼事項から作ります</span></div>' : '') +
     '<div id="scDocDone" style="display:none;margin-top:8px;padding:8px 12px;background:#e3f3e8;border-radius:8px;font-size:13px"></div></div>' +
-    '<div style="background:#fff7e6;border-left:4px solid #e6a700;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:12.5px;line-height:1.6"><b>採決の数え方</b>：' + (SC.isKaigisho ? '【予算】は出席会員会議所のLOM数（現在 ' + (st.lomCome||0) + 'LOM）、' : '') + '【採決】は議長を除く出席議決権者の人数（現在 ' + (st.votersCome||0) + '名、議長を除くと ' + Math.max(0,(st.votersCome||0)-1) + '名）。当日の受付で変わるので、会議直前に「入力からテンプレを作り直す」を押すと最新の人数になります。</div>' +
+    (SC.isIinkai ? '<div style="background:#eef6ff;border-left:4px solid #1a56db;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:12.5px;line-height:1.6"><b>委員会の次第</b>：開会宣言 → 唱和 → 出席者確認 → 委員長挨拶 → （理事室長・副理事長挨拶）→ 議事録作成人・署名人の指名 → 理事会報告 → 出向者報告 → 議題・資料の確認 → 議題 → 報告依頼事項 → 次回開催日 → 閉会宣言。議題は会議の「議題」欄、報告依頼事項は会議カードの運営メモが自動で入ります。</div>' : '') +
+    (SC.isIinkai ? '' : '<div style="background:#fff7e6;border-left:4px solid #e6a700;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:12.5px;line-height:1.6"><b>採決の数え方</b>：' + (SC.isKaigisho ? '【予算】は出席会員会議所のLOM数（現在 ' + (st.lomCome||0) + 'LOM）、' : '') + '【採決】は議長を除く出席議決権者の人数（現在 ' + (st.votersCome||0) + '名、議長を除くと ' + Math.max(0,(st.votersCome||0)-1) + '名）。当日の受付で変わるので、会議直前に「入力からテンプレを作り直す」を押すと最新の人数になります。</div>') +
     '<div class="mb" style="padding:0">' +
     '<div class="f"><label>司会（進行役）</label><input id="sc_mc" value="' + esc(o.mc||'') + '" placeholder="' + (SC.mcRole ? '空欄＝名簿の' + esc(SC.mcRole) : '名簿から選ぶ（委員長・副委員長・幹事など）') + '" list="scMcs">' + dl('scMcs', SC.mcs) + '<div class="hint">' + (SC.mcRole ? '既定は' + esc(SC.mcRole) + '。別の人がするときはここで選ぶ' : '回ごとに選ぶ。役職は名簿から自動で付く') + '</div></div>' +
     '<div class="f"><label>議長（' + esc(SC.chairRole) + '）</label><input id="sc_chair" value="' + esc(o.chair||'') + '" placeholder="空欄＝名簿の' + esc(SC.chairRole) + '" list="scChairs">' + dl('scChairs', SC.chairs) + '</div>' +
-    '<div class="f"><label>監査担当役員（講評する人にチェック。複数可）</label><div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0">' +
+    (SC.isIinkai ? '' : '<div class="f"><label>監査担当役員（講評する人にチェック。複数可）</label><div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0">' +
       ((SC.kansas||[]).length ? SC.kansas.map(function(k){ var on = Array.isArray(o.kansaList) ? o.kansaList.indexOf(k.name) >= 0 : true; return '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;font-weight:400"><input type="checkbox" class="sc_kansa" value="' + esc(k.name) + '"' + (on ? ' checked' : '') + '> ' + esc(k.name) + '</label>'; }).join('') : '<span class="muted">名簿に監査担当役員がいません</span>') +
-      '</div><input id="sc_kansaExtra" value="' + esc(o.kansaExtra||'') + '" placeholder="名簿にない人を入れる場合はここ（任意）" style="margin-top:4px"></div>' +
+      '</div><input id="sc_kansaExtra" value="' + esc(o.kansaExtra||'') + '" placeholder="名簿にない人を入れる場合はここ（任意）" style="margin-top:4px"></div>') +
     '<div class="f wide"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="sc_creed"' + (o.creed === false ? '' : ' checked') + '> 唱和（クリード・ミッション／ビジョン・宣言文／綱領）を入れる</label></div>' +
-    inp('creed1', 'JCIクリード唱和', '空欄＝名簿の委員長1人目', 'scPeople') + inp('creed2', 'ミッション／ビジョン唱和', '空欄＝名簿の委員長2人目', 'scPeople') + inp('creed3', '宣言文／綱領唱和', '空欄＝名簿の委員長3人目', 'scPeople') + dlFull('scPeople', SC.people) +
-    inp('prev', '前回の会議名（議事録承認）', '空欄＝会議マスタから自動（直近の役員会・会員会議所会議。初回は「無し」）') + inp('next', '次回開催日・場所', '空欄＝会議マスタの次の会議') +
-    ta('docs', '議題並びに資料の確認（読み上げ文）', '空欄＝「本日の次第はアジェンダシステムをご確認ください。紙資料などはございません。」', 50) +
-    (SC.isKaigisho ? '' : ta('kakunin', '確認事項（役員会のみ・1行1件：資料名|担当）', '例：公益社団法人日本青年会議所2027年度基本資料|運営専務室', 60)) +
+    inp('creed1', 'JCIクリード唱和', SC.isIinkai ? '担当する人（名簿から選ぶ）' : '空欄＝名簿の委員長1人目', 'scPeople') + inp('creed2', 'ミッション／ビジョン唱和', SC.isIinkai ? '担当する人（名簿から選ぶ）' : '空欄＝名簿の委員長2人目', 'scPeople') + inp('creed3', '宣言文／綱領唱和', SC.isIinkai ? '担当する人（名簿から選ぶ）' : '空欄＝名簿の委員長3人目', 'scPeople') + dlFull('scPeople', SC.people) +
+    (SC.isIinkai ? inp('shitsu', '理事室長（オブザーブで来るときだけ）', '氏名を入れると「理事室長挨拶」が入る') + inp('fuku', '副理事長（オブザーブで来るときだけ）', '氏名を入れると「副理事長挨拶」が入る') + inp('rijikai', '理事会報告をする人', '空欄＝委員長', 'scPeople')
+      : inp('prev', '前回の会議名（議事録承認）', '空欄＝会議マスタから自動（直近の役員会・会員会議所会議。初回は「無し」）')) + inp('next', '次回開催日・場所', '空欄＝会議マスタの次の会議') +
+    ta('docs', '議題並びに資料の確認（読み上げ文）', SC.isIinkai ? '空欄＝議題を順に読み上げて「資料に不足のある方はお申し出ください。」' : '空欄＝「本日の次第はアジェンダシステムをご確認ください。紙資料などはございません。」', 50) +
+    (SC.isIinkai ? ta('gidai', '議題（1行1件：議題|担当）', '空欄＝会議の「議題」欄がそのまま入る。例：1月例会を振り返って|副委員長　宮谷 卓也', 80)
+      : (SC.isKaigisho ? '' : ta('kakunin', '確認事項（役員会のみ・1行1件：資料名|担当）', '例：公益社団法人日本青年会議所2027年度基本資料|運営専務室', 60)) +
     ta('shingi', '審議事項（1行1件：議案名|上程者）', '例：2027年度 地域活性委員会 事業計画並びに予算（案）承認の件|三村委員長', 80) +
     ta('kyogi', '協議事項（1行1件：議案名|担当）', '例：◯◯事業について|副会長　◯◯', 60) +
-    ta('togi', '討議事項（1行1件：議案名|担当）', '', 50) +
-    ta('hokoku', '報告依頼事項（1行1件：議案名|担当）', '', 50) +
+    ta('togi', '討議事項（1行1件：議案名|担当）', '', 50)) +
+    ta('hokoku', '報告依頼事項（1行1件：議案名|担当）', SC.isIinkai ? '空欄＝会議カードの運営メモがそのまま入る（空行で区切った1かたまりが1項目）' : '', 50) +
     '</div><div class="hint">担当者の欄は入力すると名簿（この会議の対象者）から「役職　氏名」で候補が出ます。協議・討議・報告の担当も「議案名|副会長　山田 太郎」のように役職付きで。入力を変えたら「入力からテンプレを作り直す」→ 下の本文が更新されます（下で手直しした内容は上書きされるので、先に入力を済ませてから手直し）。</div></div>';
   h += '<div class="card" style="padding:12px 16px"><div class="schead"><b>本文（次第ごとに手直しできます）</b><button class="btn s" id="scAdd">＋ 次第を追加</button><span class="muted">↑↓で並べ替え、×で削除。「◯番項、」の番号は保存・印刷時に並び順で振り直されます（セミナー等の特別な項目は追加して↑で先頭へ）</span></div>' +
     '<div id="scSecs">' + (SC.sections||[]).map(function(sec, i){ return scenarioRow(sec, i); }).join('') + '</div></div>';
@@ -1600,7 +1661,7 @@ function scenarioRow(sec, i){
 }
 function scenarioRead(){
   var o = {};
-  ['mc','chair','creed1','creed2','creed3','prev','next','docs','kakunin','shingi','kyogi','togi','hokoku','kansaExtra'].forEach(function(k){ var el = document.getElementById('sc_' + k); if(el) o[k] = el.value; });
+  ['mc','chair','creed1','creed2','creed3','prev','next','docs','kakunin','shingi','kyogi','togi','hokoku','kansaExtra','gidai','shitsu','fuku','rijikai'].forEach(function(k){ var el = document.getElementById('sc_' + k); if(el) o[k] = el.value; });
   o.kansaList = Array.prototype.map.call(document.querySelectorAll('.sc_kansa:checked'), function(c){ return c.value; });
   if(o.kansaExtra && o.kansaExtra.trim()) o.kansaList = o.kansaList.concat(o.kansaExtra.split(/[、,]/).map(function(x){ return x.trim(); }).filter(Boolean));
   var c = document.getElementById('sc_creed'); o.creed = c ? c.checked : true;
@@ -1619,6 +1680,10 @@ function bindScenario(){
   var ad = document.getElementById('scAdd'); if(ad) ad.onclick = function(){ var box = document.getElementById('scSecs'); var n = box.querySelectorAll('.scrow').length; box.insertAdjacentHTML('beforeend', scenarioRow({title:'', text:'', note:''}, n)); bindScenarioRows(); };
   bindScenarioRows();
   var cp = document.getElementById('scCopy'); if(cp) cp.onclick = function(){ var d = scenarioRead(); var t = d.sections.map(function(s){ return '■' + s.title + '\n' + s.text + (s.note ? '\n（' + s.note + '）' : ''); }).join('\n\n'); if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ toast('コピーしました'); }); };
+  // 議事次第（アジェンダ）：今の内容を保存してから作る（次第の並びは下の本文、議題・報告依頼事項は入力から）
+  var agSaveThen = function(fn){ var d = scenarioRead(); busy(true); api().withSuccessHandler(function(){ SC.opts = d.opts; SC.sections = d.sections; SC.saved = true; fn(); }).withFailureHandler(function(e){ busy(false); toast('エラー：' + e.message); }).adminScenarioSave(TOKEN, RC_ID, d.opts, d.sections); };
+  var ag = document.getElementById('agDoc'); if(ag) ag.onclick = function(){ confirmBox('議事次第をGoogleドキュメントに作りますか？', '今のシナリオを保存してから、議事録フォルダ（設定がなければマイドライブ）に「' + SC.meeting + '　議事次第」を作ります。Wordにしたいときは、開いてから「ファイル → ダウンロード → Microsoft Word」です。', function(){ closeModal(true); agSaveThen(function(){ api().withSuccessHandler(function(r){ busy(false); var dn = document.getElementById('scDocDone'); if(dn){ dn.style.display = 'block'; dn.innerHTML = '✓ 議事次第を作りました（議事録フォルダ、無ければマイドライブ）　<a href="' + esc(r.url) + '" target="_blank" rel="noopener" style="font-weight:700">開く →</a>'; } toast('作成しました'); }).withFailureHandler(function(e){ busy(false); toast('エラー：' + e.message); }).adminAgendaDoc(TOKEN, RC_ID); }); }); };
+  var agc = document.getElementById('agCopy'); if(agc) agc.onclick = function(){ agSaveThen(function(){ api().withSuccessHandler(function(r){ busy(false); var ta = document.createElement('textarea'); ta.value = r.text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch(x){} if(navigator.clipboard) navigator.clipboard.writeText(r.text).catch(function(){}); document.body.removeChild(ta); toast('議事次第をコピーしました'); }).withFailureHandler(function(e){ busy(false); toast('エラー：' + e.message); }).adminAgendaText(TOKEN, RC_ID); }); };
   var dc = document.getElementById('scDoc'); if(dc) dc.onclick = function(){ var d = scenarioRead(); confirmBox('Googleドキュメントに作りますか？', '今の内容を保存してから、議事録フォルダ（設定がなければマイドライブ）に「' + SC.meeting + '　会議シナリオ」を作ります。初回は権限の許可が出ることがあります。', function(){ busy(true); api().withSuccessHandler(function(){ api().withSuccessHandler(function(r){ busy(false); closeModal(true); var dn = document.getElementById('scDocDone'); if(dn){ dn.style.display = 'block'; dn.innerHTML = '✓ Googleドキュメントを作りました（議事録フォルダ、無ければマイドライブ）　<a href="' + esc(r.url) + '" target="_blank" rel="noopener" style="font-weight:700">開く →</a>'; } toast('作成しました'); }).withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminScenarioDoc(TOKEN, RC_ID); }).withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminScenarioSave(TOKEN, RC_ID, d.opts, d.sections); }); };
   /* 読む（表示のみ）：この画面の中にシナリオを読む形で出す。スマホでそのまま読める／ブラウザの印刷でも出せる */
   var vw = document.getElementById('scView'); if(vw) vw.onclick = function(){
