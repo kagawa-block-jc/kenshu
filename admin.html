@@ -376,7 +376,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-12-11-2';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-15-1';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -644,6 +644,7 @@ function meetingForm(m){
     (D.isAdmin ? f('懇親会費（円）', '懇親会費', 'number', {cls:'pty'}) : '') +
         '<div class="f wide pty"><label>懇親会場（店名）</label><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="f_懇親会場" list="venueList" value="' + esc(m['懇親会場']||'') + '" placeholder="店名を入れる（例：高松くるみ 本店）" style="flex:1 1 200px"><button type="button" class="btn" id="f_venuePick" style="white-space:nowrap">候補から選ぶ</button><button type="button" class="btn" id="f_venueDetail" style="white-space:nowrap">店の詳細（URL・住所など）</button></div><datalist id="venueList">' + (D.venues||[]).map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div id="venuePickBox" style="display:none;margin-top:6px;border:1.5px solid var(--line);border-radius:8px;max-height:220px;overflow:auto"></div>' +
       '<div id="venueDetailBox" style="display:none;margin-top:8px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:8px;background:#fafbfd"><div style="font-weight:700;font-size:13px;margin-bottom:6px">店の詳細 <span class="muted" style="font-weight:400">— 入れておくと閲覧ページに「お店のサイト」が出て、「懇親会場」タブにも保存されます</span></div>' +
+        '<div id="vdWarn" style="display:none;background:#fde8e6;color:#b3261e;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;font-weight:700">店名がまだ空です。上の「懇親会場（店名）」に店の名前を入れてください（店名がないと、この詳細は保存されません）</div>' +
         '<div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">' +
         '<div class="f wide" style="grid-column:1/-1"><label>お店のURL（食べログ・ホットペッパー・公式サイト）</label><input id="vd_publicUrl" type="url" placeholder="https://tabelog.com/…"></div>' +
         '<div class="f"><label>エリア（だいたいの場所）</label><input id="vd_area" placeholder="例：鍛冶屋町／瓦町"></div>' +
@@ -756,8 +757,15 @@ function openMeeting(row, pre){
   /* 店の詳細：店名に合う候補があれば今の内容を入れて開く。保存時に「懇親会場」タブへ上書き保存 */
   var vdKeys = ['publicUrl','area','address','tel','budget','capacity','memo'];
   var vdFill = function(){ var nm = document.getElementById('f_懇親会場').value.trim(); var v = (D.venueList || []).filter(function(x){ return x.name === nm; })[0]; vdKeys.forEach(function(k){ var el = document.getElementById('vd_' + k); if(el && !el.value) el.value = v ? (v[k] || '') : ''; }); };
-  var vd = document.getElementById('f_venueDetail'); if(vd) vd.onclick = function(){ var box = document.getElementById('venueDetailBox'); if(box.style.display !== 'none'){ box.style.display = 'none'; return; } vdFill(); box.style.display = 'block'; if(!document.getElementById('f_懇親会場').value.trim()) toast('先に店名を入れてください'); };
-  var vdInput = document.getElementById('f_懇親会場'); if(vdInput) vdInput.addEventListener('change', function(){ var box = document.getElementById('venueDetailBox'); if(box && box.style.display !== 'none'){ vdKeys.forEach(function(k){ var el = document.getElementById('vd_' + k); if(el) el.value = ''; }); vdFill(); } });
+  var vd = document.getElementById('f_venueDetail'); if(vd) vd.onclick = function(){ var box = document.getElementById('venueDetailBox'); if(box.style.display !== 'none'){ box.style.display = 'none'; return; } vdFill(); box.style.display = 'block'; if(!document.getElementById('f_懇親会場').value.trim()){ toast('先に店名を入れてください'); try { document.getElementById('f_懇親会場').focus(); } catch(x){} } };
+  var vdWarn = function(){ var w = document.getElementById('vdWarn'); if(!w) return; var nm = document.getElementById('f_懇親会場').value.trim(); var any = vdKeys.some(function(k){ var el = document.getElementById('vd_' + k); return el && el.value.trim(); }); w.style.display = (!nm && any) ? 'block' : 'none'; var bx = document.getElementById('f_懇親会場').closest('.f'); if(bx && nm) bx.classList.remove('bad'); };
+  var vdInput = document.getElementById('f_懇親会場'); if(vdInput){
+    // 店名を入れた・変えたとき：登録済みの店ならその内容を出す。新しい店なら、入力中の詳細はそのまま残す（消さない）
+    vdInput.addEventListener('change', function(){ var box = document.getElementById('venueDetailBox'); var nm = vdInput.value.trim(); var known = (D.venueList || []).filter(function(x){ return x.name === nm; })[0];
+      if(box && box.style.display !== 'none' && known){ vdKeys.forEach(function(k){ var el = document.getElementById('vd_' + k); if(el) el.value = known[k] || ''; }); } vdWarn(); });
+    vdInput.addEventListener('input', vdWarn);
+  }
+  vdKeys.forEach(function(k){ var el = document.getElementById('vd_' + k); if(el) el.addEventListener('input', vdWarn); });
   /* 過去から選ぶ（場所・服装・URL） */
   var known = function(key, v){ return ((D.presets && D.presets[key]) || []).some(function(o){ return o.v === v; }); };
   var askBox = function(key){ var el = document.getElementById('f_' + key), ru = document.getElementById('ru_' + key); if(!el || !ru) return; var v = el.value.trim(); var orig = ((m && m[key]) || '').trim(); ru.style.display = (v && v !== orig && !known(key, v)) ? 'block' : 'none'; };
@@ -793,6 +801,9 @@ function openMeeting(row, pre){
     if(m) Object.keys(m).forEach(function(k){ if(!(k in data) && k.charAt(0) !== '_') data[k] = m[k]; });
     // 店の詳細が入っていれば、会議の保存と一緒に「懇親会場」タブへも保存（同名なら上書き）
     var vdata = null, vname = String(data['懇親会場'] || '').trim();
+    if(!vname && document.getElementById('f_懇親会').value === '有' && ['publicUrl','area','address','tel','budget','capacity','memo'].some(function(k){ var el = document.getElementById('vd_' + k); return el && el.value.trim(); })){
+      var vb = document.getElementById('f_懇親会場'), vbx = vb.closest('.f'); if(vbx) vbx.classList.add('bad'); var w0 = document.getElementById('vdWarn'); if(w0) w0.style.display = 'block';
+      showErr('店の詳細を入れていますが、店名が空です。「懇親会場（店名）」に店の名前を入れてください'); setTimeout(function(){ vb.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { vb.focus({ preventScroll: true }); } catch(x){} }, 50); return; }
     if(vname && document.getElementById('venueDetailBox') && document.getElementById('venueDetailBox').style.display !== 'none'){
       var filled = false; vdata = { name: vname, _merge: true };
       ['publicUrl','area','address','tel','budget','capacity','memo'].forEach(function(k){ var el = document.getElementById('vd_' + k); if(el && el.value.trim()){ vdata[k] = el.value.trim(); filled = true; } });
