@@ -49,6 +49,8 @@
   a.btn{display:inline-block;text-decoration:none;line-height:normal}
   .btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
   .btn.d{border-color:var(--ng);color:var(--ng)}
+  .pside{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+  @media(max-width:640px){ .pside{flex-direction:row;flex:1 1 100%} .pside .btn{padding:6px 12px;font-size:13px} }   /* 日程調整のカード：編集・削除。せまい画面では横に並べる */
   .btn.s{padding:5px 10px;font-size:12.5px}
   .btn:disabled{opacity:.45;cursor:default}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -381,7 +383,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-12-22-29';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-31';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -512,6 +514,7 @@ function render(){
   if(TAB==='master' && !MST) loadMaster();
   if(TAB==='venues' && !VEN) loadVenues();
   if(TAB==='polls' && !POLLS) loadPolls();
+  if(TAB==='meetings' && D.pollTab && !POLLS && !window.POLLS_BG){ window.POLLS_BG = true; api().withSuccessHandler(function(r){ if(!r || !r.polls){ window.POLLS_BG = false; return; } if(!POLLS) POLLS = r; if(TAB === 'meetings' && pollsAnyLinked()) rerender('meetings', viewMeetings); }).withFailureHandler(function(){ window.POLLS_BG = false; }).adminPolls(TOKEN); }
   if(TAB==='projects' && !PRJ) loadProjects();
   if(TAB==='feedback' && !FB) loadFeedback();
 }
@@ -607,6 +610,8 @@ function viewMeetings(){
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:16px;font-weight:900">' + esc(m['会議名']) + '</span><span class="tag b">' + esc(m['会議種別']) + '</span>' + (String(m['プロジェクト']||'').trim() ? '<span class="tag" style="background:#f3e8ff;color:#6b21a8">📁 ' + esc(m['プロジェクト']) + '</span>' : '') + (counted ? (grp ? '<span class="tag g" title="この会議だけこの枠でカウント">' + esc(grp) + '枠</span>' : '') : '<span class="tag" style="background:#eee;color:#666" title="出席率に入れない">率外</span>') + '<span class="muted" style="font-size:12px">ID: ' + esc(m['会議ID']) + '</span></div>' +
           '<div style="font-size:13px;color:var(--sub);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap">' + info.map(function(x){ return '<span>' + x + '</span>'; }).join('') + '</div>' +
           (steps.length ? '<div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap">' + steps.join('') + '</div>' : '') +
+          (canEdit && !isPast ? pollsOfMeeting(m).map(function(q){ var an = (q.summary && q.summary.answered) || 0;
+            return '<div style="margin-top:9px;background:#eef4ff;border:1.5px solid #c7d8ff;border-radius:10px;padding:9px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 260px;font-size:13px;line-height:1.6"><b style="color:var(--blue)">同じ集まりの日程調整があります</b>：「' + esc(q.title) + '」（回答 ' + an + '人）<br><span class="muted" style="font-size:12px">このままだと、出欠が会議と日程調整の2か所に分かれます。会議に写すと、1か所にまとまります' + (an ? '（入っている回答も写せます）' : '') + '</span></div><button class="btn p" data-mtoev="' + esc(q.id) + '" data-mid="' + esc(m['会議ID']) + '" style="white-space:nowrap">会議に写す</button></div>'; }).join('') : '') +
           ((canEdit && (!isPast || memoLines(m['運営メモ']).length)) ? memoBlock(m, canEdit && !isPast) : '') +
           ((pr && (pr.owner || pr.last)) ? '<div class="muted" style="font-size:11.5px;margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">' + (pr.owner ? '<span>担当：<b style="color:var(--ink)">' + esc(pr.owner) + '</b></span>' : '') + (pr.last ? '<span>最終操作：' + esc(pr.last.who) + ' ' + esc(pr.last.when) + '（' + esc(pr.last.action) + '）</span>' : '') + '</div>' : '') +
         '</div>' +
@@ -1924,23 +1929,33 @@ function viewPolls(){
     var best = s.ranked.length ? s.ranked[0] : null;
     var open = !!POLL_OPEN[p.id];
     h += '<div class="card" style="padding:14px 16px;margin-bottom:10px' + (st === '取消' ? ';opacity:.6' : '') + '">' +
+      '<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 320px;min-width:0">' +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:16px;font-weight:900">' + esc(p.title) + '</span>' + tag + '<span class="tag" style="background:#eef1f5;color:#444">' + esc(p.kind || '会議') + '</span>' + (p.project ? '<span class="tag" style="background:#f3e8ff;color:#6b21a8">📁 ' + esc(p.project) + '</span>' : '') + (p.type ? '<span class="tag b">対象：' + esc(p.type) + '</span>' : '') + '<span class="muted" style="font-size:12px">ID: ' + esc(p.id) + '</span></div>' +
       '<div class="muted" style="font-size:12px;margin-top:4px">主催：<b style="color:var(--ink)">' + esc(p.owner || p.by || '—') + '</b>' + (p.created ? '　作成 ' + esc(fmtD(p.created)) : '') + '</div>' +
       '<div style="font-size:13px;color:var(--sub);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap"><span>📅 ' + (p.cands[0] && p.cands[0].free ? '項目 ' : '候補 ') + p.cands.length + '件' + (p.cands.length ? '（' + esc(p.cands[0].label) + (p.cands.length > 1 ? ' 〜 ' + esc(p.cands[p.cands.length-1].label) : '') + '）' : '') + '</span>' + (p.deadline ? '<span>✉ 締切 ' + esc(fmtD(p.deadline)) + '</span>' : '') + '<span>回答 <b style="color:var(--ink)">' + s.answered + '/' + s.total + '</b>' + (s.total - s.answered ? '（未回答 ' + (s.total - s.answered) + '）' : '') + '</span>' + (best && best.o.length && !best.free ? '<span>最有力 <b style="color:var(--ink)">' + esc(best.label) + '</b>（○' + best.o.length + '）</span>' : '') + '</div>' +
-      '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
-        '<button class="btn s" data-ptoggle="' + esc(p.id) + '">' + (open ? '集計を閉じる' : '集計を見る') + '</button>' +
-        '<a class="btn s" href="' + esc(pollUrl(p.id)) + '" target="_blank" rel="noopener" style="text-decoration:none">回答ページを開く ↗</a>' +
-        '<button class="btn s" data-copy="' + esc(pollUrl(p.id)) + '">URLをコピー</button>' +
-        (canEdit && st !== '確定' && st !== '取消' ? '<button class="btn s" data-pedit="' + esc(p.id) + '">編集</button>' : '') +
-        (canEdit && st !== '確定' && st !== '取消' && (p.fixedList||[]).length ? '<button class="btn p s" data-pstate="確定" data-pid="' + esc(p.id) + '">採用した日で確定する（' + (p.fixedList||[]).length + '日）</button>' : '') +
-        (canEdit && st !== '取消' && !p.count && p.kind !== '渉外' && (p.cands || []).some(function(c){ return c.free; }) ? '<button class="btn s" data-ptoev="' + esc(p.id) + '" title="会費のある集まりは、会議で出欠と受付をします。入れてある項目と回答を、会議に写せます">会議に写す</button>' : '') +
-        (canEdit && st === '受付中' ? '<button class="btn s" data-pstate="締切" data-pid="' + esc(p.id) + '">締め切る</button>' : '') +
-        (canEdit && st === '締切' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '">再開する</button>' : '') +
-        (canEdit && st === '確定' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '">確定を取り消す</button>' : '') +
-        (canEdit && st === '取消' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '" title="取り消した日程調整を、受付中に戻します。入っていた回答もそのまま戻ります">取消を戻す</button>' : '') +
-        (canEdit && st !== '取消' && st !== '確定' ? '<button class="btn s" data-pstate="取消" data-pid="' + esc(p.id) + '">取消</button>' : '') +
-        (D.isAdmin ? '<button class="btn s d" data-pdel="' + esc(p.id) + '">削除</button>' : '') +
-      '</div>';
+      '</div>' +
+      // 右：中身を直す・消す（会議のカードと同じ場所）
+      '<div class="pside">' +
+        (canEdit && st !== '確定' && st !== '取消' ? '<button class="btn p" data-pedit="' + esc(p.id) + '" style="white-space:nowrap">編集</button>' : '') +
+        (D.isAdmin ? '<button class="btn d" data-pdel="' + esc(p.id) + '" style="white-space:nowrap" title="回答ごと消します。元に戻せません">削除（戻せない）</button>' : '') +
+      '</div></div>' +
+      // 下：することごとに段を分ける（次にすること／メンバーへ／集計／受付）
+      (function(){
+        var row = function(label, inner, hi){ return inner ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px' + (hi ? ';background:#eef4ff;border:1.5px solid #c7d8ff;border-radius:10px;padding:8px 10px' : '') + '"><span style="flex:0 0 6.6em;white-space:nowrap;font-size:11.5px;font-weight:800;color:' + (hi ? 'var(--blue)' : 'var(--sub)') + '">' + label + '</span>' + inner + '</div>' : ''; };
+        var toEv = canEdit && st !== '取消' && !p.count && p.kind !== '渉外' && (p.cands || []).some(function(c){ return c.free; });
+        var next =
+          (toEv ? '<button class="btn p" data-ptoev="' + esc(p.id) + '" title="会費のある集まりは、会議で出欠と受付をします。入れてある項目と回答を、会議に写せます">会議に写す</button><span class="muted" style="font-size:12px;flex:1 1 200px">' + (function(){ var mm = meetingOfPoll(p); return mm ? '<b style="color:var(--ink)">同じ集まりの会議があります：' + esc(fmtD(mm['開催日'])) + '　' + esc(mm['会議名']) + '</b>。会議へ写すと、出欠を取るのが1か所にまとまります' : '会費のある集まり（例会・新年会など）は、先に「会議」で会議を作ってから、ここで写します。出欠と受付が1か所にまとまります'; })() + '</span>' : '') +
+          (canEdit && st !== '確定' && st !== '取消' && (p.fixedList||[]).length ? '<button class="btn p" data-pstate="確定" data-pid="' + esc(p.id) + '">採用した日で確定する（' + (p.fixedList||[]).length + '日）</button>' : '');
+        var ask = '<a class="btn s" href="' + esc(pollUrl(p.id)) + '" target="_blank" rel="noopener" style="text-decoration:none">回答ページを開く ↗</a>' +
+          '<button class="btn s" data-copy="' + esc(pollUrl(p.id)) + '">URLをコピー</button>';
+        var sum = '<button class="btn s" data-ptoggle="' + esc(p.id) + '">' + (open ? '集計を閉じる' : '集計を見る') + '</button>';
+        var stt =
+          (canEdit && st === '受付中' ? '<button class="btn s" data-pstate="締切" data-pid="' + esc(p.id) + '">締め切る</button>' : '') +
+          (canEdit && st === '締切' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '">再開する</button>' : '') +
+          (canEdit && st === '確定' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '">確定を取り消す</button>' : '') +
+          (canEdit && st === '取消' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '" title="取り消した日程調整を、受付中に戻します。入っていた回答もそのまま戻ります">取消を戻す</button>' : '') +
+          (canEdit && st !== '取消' && st !== '確定' ? '<button class="btn s" data-pstate="取消" data-pid="' + esc(p.id) + '" title="メンバーの画面から消します。回答は残り、あとで戻せます">取消（あとで戻せる）</button>' : '');
+        return row('次にすること', next, true) + row('メンバーへ', ask) + row('集計', sum) + row('受付', stt); })();
     if(open){
       h += '<div class="plist" style="margin-top:12px">';
       s.ranked.forEach(function(r, i){
@@ -1998,7 +2013,22 @@ function pollItemParts(label){
   var name = (m ? t.slice(0, m.index) : t).trim() || t, time = m ? m[0].replace(/\s+/g, '').replace(/[~～\-－]/g, '〜') : '';
   return { name: name, time: time };
 }
-function pollToEvForm(p){
+/* 日程調整と会議が「同じ集まり」か。会議に写せる日程調整（項目ごとの出欠・出席率に数えない・渉外でない・取消でない）だけを見る。
+ * 合うと見るのは：開催日が同じ／名前が同じ（どちらかがもう一方を含む。全角・半角は区別しない）／項目の頭の日付（1/16）が会議の日と同じ */
+function pollNz(v){ var t = String(v || ''); try { t = t.normalize('NFKC'); } catch(e){} return t.replace(/\s/g, ''); }
+function pollCanCopy(p){ return !!p && p.state !== '取消' && p.state !== '確定' && !p.count && p.kind !== '渉外' && (p.cands || []).some(function(c){ return c.free; }); }
+function pollSameAsMeeting(p, m){
+  var d = new Date(m['開催日']); if(isNaN(d)) return false;
+  var ymd = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), md = (d.getMonth() + 1) + '/' + d.getDate();
+  if(p.eventDate) return p.eventDate === ymd;
+  var a = pollNz(p.title), b = pollNz(m['会議名']); if(a && b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return true;
+  var c = (p.cands || []).filter(function(c){ return c.free; })[0], k = c && pollNz(c.label).match(/^(\d{1,2})[\/月](\d{1,2})/);
+  return !!k && ((+k[1]) + '/' + (+k[2])) === md;
+}
+function pollsAnyLinked(){ return (D.meetings || []).some(function(m){ return pollsOfMeeting(m).length; }); }
+function pollsOfMeeting(m){ return ((POLLS && POLLS.polls) || []).filter(function(p){ return pollCanCopy(p) && pollSameAsMeeting(p, m); }); }
+function meetingOfPoll(p){ var t = new Date(); t.setHours(0,0,0,0); return (D.meetings || []).filter(function(m){ var d = new Date(m['開催日']); return m['会議ID'] && !isNaN(d) && d >= t && pollSameAsMeeting(p, m); })[0] || null; }
+function pollToEvForm(p, preId){
   var today = new Date(); today.setHours(0,0,0,0);
   var ymd = function(v){ var d = new Date(v); return isNaN(d) ? '' : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   var ms = (D.meetings || []).filter(function(m){ var d = new Date(m['開催日']); return m['会議ID'] && !isNaN(d) && d >= today; }).sort(function(a, b){ return new Date(a['開催日']) - new Date(b['開催日']); });
@@ -2010,15 +2040,16 @@ function pollToEvForm(p){
   var guess = ms.filter(function(m){ return p.eventDate && ymd(m['開催日']) === p.eventDate; })[0] ||
     ms.filter(function(m){ var n = nz(m['会議名']); return n && (nz(p.title).indexOf(n) >= 0 || n.indexOf(nz(p.title)) >= 0); })[0] ||
     ms.filter(function(m){ return md0 && mdOf(m) === md0; })[0] || null;   // 合う会議がないときは選ばない（関係ない会議に写す事故を防ぐ）
+  if(preId){ var pm = ms.filter(function(m){ return String(m['会議ID']) === String(preId); })[0]; if(pm) guess = pm; }   // 会議のカードから開いたときは、その会議
   var answered = (p.summary && p.summary.answered) || 0;
   // 項目ごとの写し先の見当：会議そのもの／懇親会／行事
   var usedMain = false, usedParty = false;
   items.forEach(function(x){ var n = nz(x.name);
     if(!usedMain && /例会|委員会|理事会|役員会/.test(n) && !/新年会|懇親|歓迎|新歓|忘年会|リハ|セミナー|準備|昼食|観光|宿泊|ナイト/.test(n)){ x.to = 'main'; usedMain = true; }
-    else if(!usedParty && /懇親会|新歓|歓迎会/.test(n)){ x.to = 'party'; usedParty = true; }
+    else if(!usedParty && /懇親会|委員会ナイト|役員ナイト/.test(n)){ x.to = 'party'; usedParty = true; }   // 新歓・新年会は行事。懇親会は「懇親会」「委員会ナイト」など
     else x.to = 'ev'; });
   showModal('<div class="mh"><h3>項目を会議に写す</h3><button class="btn s" id="mClose">閉じる</button></div><div class="mb mform">' +
-    '<div class="hint" style="font-size:13.5px;line-height:1.8;margin-bottom:6px">会費を集める集まり（例会＋新年会＋新歓など）は、<b>会議1つ</b>で出欠を取ります。ここで写すと、項目が会議に入り、<b>もう入っている回答（○△×）も一緒に写せます</b>。メンバーは、会議の回答ページで「会議・行事・懇親会」を1回でまとめて答えられ、当日の受付で会費も合計されます。</div>' +
+    '<div style="background:#eef4ff;border:1.5px solid #c7d8ff;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.8;margin-bottom:8px"><b>やり方（3つ）</b><br>① 写す先の会議を確かめる　→　② 項目ごとに、会議のどこへ入れるかを確かめる　→　③ いちばん下の「会議に写す」を押す<br><span style="color:#3d4756">写したあとは、<b>出欠を取るのは会議の1か所だけ</b>になります。この日程調整は取消になり（あとで戻せます）、メンバーに流すURLも会議のほうだけです。入っている回答（○△×）も一緒に写せます</span></div>' +
     fSec('s1', '① 写す先の会議', 'この会議に、下の項目が入ります') +
     '<div class="f wide"><label>会議 <span class="rq">必須</span></label><select id="te_meeting">' + (guess ? '' : '<option value="">（会議を選んでください）</option>') + ms.map(function(m){ return '<option value="' + esc(m['会議ID']) + '"' + (m === guess ? ' selected' : '') + '>' + esc(fmtD(m['開催日'])) + '　' + esc(m['会議名'] || m['会議種別'] || '') + '</option>'; }).join('') + '</select><div class="hint" id="te_cur"></div>' + (guess ? '<div class="hint" style="color:#8a5a00">同じ日・同じ名前の会議を、自動で選んであります。違っていたら選び直してください</div>' : '<div class="hint" style="color:var(--ng);font-weight:700">同じ日・同じ名前の会議が見つかりませんでした。写す先の会議を、自分で選んでください</div>') + '</div>' +
     F_END + fSec('s3', '② 項目ごとの写し先', '項目を、会議のどこに入れるか選びます') +
@@ -2063,7 +2094,7 @@ function pollToEvForm(p){
     busy(true);
     api().withSuccessHandler(function(r){ POLLS = r.polls; (D.meetings || []).forEach(function(m){ if(String(m['会議ID']) === r.meetingId) m['行事'] = r.events; }); closeModal(true); TAB = 'meetings'; render();
         var msg = '会議に写しました' + (r.added.length ? '（行事：' + r.added.join('・') + '）' : '') + (cp.checked ? '。回答 ' + r.copied.length + '人分を写しました' : '') + (r.kept ? '。回答を1人も写せなかったので、日程調整は取り消していません' : '');
-        if(r.skipped && r.skipped.length) showNote('回答を写せなかった人がいます', '<p>写せた人：<b>' + r.copied.length + '人</b>　写せなかった人：<b>' + r.skipped.length + '人</b>' + (r.kept ? '<br><b style="color:var(--ng)">1人も写せなかったので、日程調整は取り消していません。</b>会議の「受付開始日」や回答の受付を確かめて、もう一度写してください' : '') + '</p><p>次の人の回答は、会議に入りませんでした。会議の回答ページで、答えてもらってください。</p><ul>' + r.skipped.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'); else toast(msg + '。会議の「編集」で、懇親会と会費を確かめてください'); })
+        if(r.skipped && r.skipped.length) showNote('回答を写せなかった人がいます', '<p>写せた人：<b>' + r.copied.length + '人</b>　写せなかった人：<b>' + r.skipped.length + '人</b>' + (r.kept ? '<br><b style="color:var(--ng)">1人も写せなかったので、日程調整は取り消していません。</b>会議の「受付開始日」や回答の受付を確かめて、もう一度写してください' : '') + '</p><p>次の人の回答は、会議に入りませんでした。会議の回答ページで、答えてもらってください。</p><ul>' + r.skipped.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'); else toast(msg + '。これからは、この会議だけで出欠を取ります（会議の「編集」で、懇親会と会費を確かめてください）'); })
       .withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminPollToEvents(TOKEN, p.id, sel.value, list, cc.checked, cp.checked);
   };
 }
@@ -2747,6 +2778,7 @@ function bind(){
   var d = document.getElementById('addT'); if(d) d.onclick = function(){ var box = document.getElementById('types'); var i = box.querySelectorAll('.row[data-i]').length; box.insertAdjacentHTML('beforeend', typeRow({name:'',vote:false,rule:'',group:''}, i)); bind(); markTypes(); var nr = box.querySelectorAll('.row[data-i]'); var ni = nr[nr.length - 1].querySelector('.tn'); if(ni) ni.focus(); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-edit-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openMeeting(x.dataset.editM); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-review-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openReview(x.dataset.reviewM); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mtoev]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); var q = ((POLLS && POLLS.polls) || []).filter(function(z){ return z.id === x.dataset.mtoev; })[0]; if(q) pollToEvForm(q, x.dataset.mid); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-evfix-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openEvFix(x.dataset.evfixM); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-del-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); delMeeting(x.dataset.delM); }; });
   Array.prototype.forEach.call(document.querySelectorAll('.pstep'), function(x){ x.onclick = function(){
