@@ -424,7 +424,7 @@ window.google = { script: { run: (function(){
 function fitEn(){ var e = document.querySelector('.hero .en'); if(!e) return; e.style.fontSize = ''; var fs = parseFloat(getComputedStyle(e).fontSize) || 44; var n = 0; while(e.scrollWidth > e.clientWidth + 1 && fs > 22 && n++ < 30){ fs -= 2; e.style.fontSize = fs + 'px'; } }
 try { if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitEn(); }); } catch(e){}
 window.addEventListener('resize', function(){ fitEn(); });
-var PAGE_VERSION = '2026-12-22-4';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-7';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var ORG = {}, INIT = null;
 // 最初の表示に必要なものを1回で取ってから、ページ本体を動かす。
 // 2回目からは、前に開いたときの内容をすぐ出して（待ち時間なし）、裏で最新を取りに行く。変わっていたら入れ替える
@@ -807,9 +807,15 @@ function render(d, id){
 
   // 今後の予定（懇親会の下）：押すとその会議に切り替わる
   var today = new Date(); today.setHours(0,0,0,0);
-  var ups = LIST.filter(function(x){ return x.date && new Date(x.date + 'T00:00:00') >= today; }).sort(function(a,b){ return a.date.localeCompare(b.date); });
+  var ups = LIST.filter(function(x){ return x.date && new Date(x.date + 'T00:00:00') >= today; });
+  // 開催日を入れた日程調整（京都会議などの出欠確認）は、会議と同じ並びで予定に出す。押すと ○△× の回答画面へ
+  POLLS.forEach(function(p){ if(p.eventDate && new Date((p.eventEnd || p.eventDate) + 'T00:00:00') >= today) ups.push({ id: 'poll:' + p.id, date: p.eventDate, name: p.title, type: p.kind || '', project: p.project || '', time: '', poll: p }); });
+  ups.sort(function(a,b){ return a.date.localeCompare(b.date); });
   var schedGrouped = !!PROJECT || (PROJECTS.length && ups.some(function(x){ return pjOf(x); }));
-  var schedRow = function(x){ var dm = x.date.split('-'); var dt = new Date(x.date + 'T00:00:00'); return '<div class="row' + (x.id === id ? ' cur' : '') + '" data-go="' + esc(x.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.project && !schedGrouped ? '　📁 ' + esc(x.project) : '') + (x.time ? '　' + esc(x.time) + '～' : '') + '</small>' + (x.topics && x.topics.length ? '<small class="tp">議題：' + esc(x.topics.slice(0, 3).join('／')) + (x.topics.length > 3 ? ' ほか' + (x.topics.length - 3) + '件' : '') + '</small>' : '') + '</div>' + (x.id === id ? '<span class="tag now">表示中</span>' : x.accepting ? '<span class="tag acc">回答受付中</span>' : '') + '</div>'; };
+  var schedRow = function(x){ var dm = x.date.split('-'); var dt = new Date(x.date + 'T00:00:00');
+    if(x.poll){ var pp = x.poll, pst = (me && (pp.answered || []).indexOf(me) >= 0) ? '<span class="tag acc">回答済</span>' : !pp.open ? '<span class="tag">締切</span>' : me ? '<span class="tag" style="background:#fff3dc;color:#b8860b">未回答</span>' : '<span class="tag acc">回答受付中</span>';
+      return '<div class="row" data-poll="' + esc(pp.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.project && !schedGrouped ? '　📁 ' + esc(x.project) : '') + '　○△×で回答</small>' + (pp.eventEnd ? '<small class="tp">日程 ' + esc(fmtJ(pp.eventDate)) + ' 〜 ' + esc(fmtJ(pp.eventEnd)) + '</small>' : '') + (pp.deadline ? '<small class="tp">回答締切 ' + esc(fmtJ(pp.deadline)) + '</small>' : '') + '</div>' + pst + '</div>'; }
+    return '<div class="row' + (x.id === id ? ' cur' : '') + '" data-go="' + esc(x.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.project && !schedGrouped ? '　📁 ' + esc(x.project) : '') + (x.time ? '　' + esc(x.time) + '～' : '') + '</small>' + (x.topics && x.topics.length ? '<small class="tp">議題：' + esc(x.topics.slice(0, 3).join('／')) + (x.topics.length > 3 ? ' ほか' + (x.topics.length - 3) + '件' : '') + '</small>' : '') + '</div>' + (x.id === id ? '<span class="tag now">表示中</span>' : x.accepting ? '<span class="tag acc">回答受付中</span>' : '') + '</div>'; };
   if(ups.length || PROJECT){
     h += '<section id="s-sched" class="dots"><div class="h"><div class="jp">今後の予定</div><div class="en">SCHEDULE</div></div>';
     if(PROJECT){
@@ -835,10 +841,11 @@ function render(d, id){
 
   // 日程調整（候補日に○△×）：受付中のものを一覧。押すとその調整のページへ
   var canMake = String(ORG.poll || '') === 'メンバー';
-  if(POLLS.length || canMake){
+  var POLLD = POLLS.filter(function(p){ return !p.eventDate; });   // 開催日つきは「今後の予定」に出すので、ここには出さない
+  if(POLLD.length || canMake){
     // 区分（会議／委員会・小委員会／渉外／その他）→ プロジェクト名 でまとめる。会議の予定の列とは別物
     var groups = [];
-    var POLLV = PROJECT ? POLLS.filter(function(p){ return String(p.project || '').trim() === PROJECT; }) : POLLS;
+    var POLLV = PROJECT ? POLLD.filter(function(p){ return String(p.project || '').trim() === PROJECT; }) : POLLD;
     POLLV.forEach(function(p){ var k = p.kind || '会議', pj = p.project || ''; var g = groups.filter(function(x){ return x.kind === k && x.project === pj; })[0]; if(!g){ g = { kind: k, project: pj, items: [] }; groups.push(g); } g.items.push(p); });
     var korder = ['会議','委員会・小委員会','渉外','その他'];
     groups.sort(function(a,b){ return (korder.indexOf(a.kind) - korder.indexOf(b.kind)) || a.project.localeCompare(b.project, 'ja'); });
@@ -898,7 +905,7 @@ function render(d, id){
   setTimeout(function(){ var fr = document.getElementById('ansFrame'); if(fr && !fr.src && fr.dataset.src) fr.src = fr.dataset.src; }, 2500);
   var mc = document.getElementById('meClear'); if(mc) mc.onclick = function(){ try { localStorage.removeItem('att_me'); } catch(e){} render(d, id); };
   // 今後の予定 → その会議へ
-  Array.prototype.forEach.call(el.querySelectorAll('#s-sched .row'), function(r){ r.onclick = function(){ if(r.dataset.go !== id){ load(r.dataset.go); window.scrollTo(0, 0); } }; });
+  Array.prototype.forEach.call(el.querySelectorAll('#s-sched .row'), function(r){ r.onclick = function(){ if(r.dataset.poll){ loadPoll(r.dataset.poll); return; } if(r.dataset.go !== id){ load(r.dataset.go); window.scrollTo(0, 0); } }; });
   Array.prototype.forEach.call(el.querySelectorAll('#s-poll .row'), function(r){ r.onclick = function(){ loadPoll(r.dataset.poll); }; });
   var pm = document.getElementById('pollMake'); if(pm) pm.onclick = function(){ renderPollForm(null); };
   var tabs = el.querySelectorAll('.tabbar a');
@@ -932,8 +939,9 @@ function renderPoll(d){
   var h = '';
   h += '<div class="hero"><div class="en">' + esc(ORG.en || '') + '<br><b>SCHEDULING</b></div><div class="org">' + esc(ORG.name || '') + '</div>' +
        '<div class="ttl">' + esc(d.title) + '</div>' +
-       '<div class="meta"><span class="ktag">' + esc(d.kind || '会議') + '</span>' + (d.project ? '<span class="ktag pj">📁 ' + esc(d.project) + '</span>' : '') + '　主催：' + esc(d.owner || '') + '<br>候補 ' + d.cands.length + '件' + (d.deadline ? '　／　回答締切 ' + esc(fmtJ(d.deadline)) : '') + (d.type ? '　／　対象：' + esc(d.type) : '') + '</div>' +
+       '<div class="meta"><span class="ktag">' + esc(d.kind || '会議') + '</span>' + (d.project ? '<span class="ktag pj">📁 ' + esc(d.project) + '</span>' : '') + '　主催：' + esc(d.owner || '') + (d.eventDate ? '<br><b>開催日 ' + esc(fmtJ(d.eventDate)) + (d.eventEnd ? ' 〜 ' + esc(fmtJ(d.eventEnd)) : '') + '</b>' : '') + '<br>' + (d.cands.some(function(c){ return c.free; }) ? '項目 ' : '候補 ') + d.cands.length + '件' + (d.deadline ? '　／　回答締切 ' + esc(fmtJ(d.deadline)) : '') + (d.type ? '　／　対象：' + esc(d.type) : '') + '</div>' +
        (d.note ? '<div class="note">' + esc(d.note).replace(/\n/g, '<br>') + '</div>' : '') +
+       ((d.docs || []).length ? '<div class="doclinks" style="margin-top:10px">' + d.docs.map(function(x){ return '<a class="online agenda doc" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a>'; }).join('') + '</div>' : '') +
        (d.state === '確定' ? '<div class="pfixed">この日に決まりました：<b>' + esc(d.fixedLabel) + '</b></div>' : (d.fixedList && d.fixedList.length) ? '<div class="pfixed">採用予定：<b>' + esc(d.fixedLabel) + '</b>（まだ確定前。答え直しできます）</div>' : d.state === '取消' ? '<div class="pfixed off">この日程調整は取り消されました</div>' : !d.open ? '<div class="pfixed off">回答は締め切られています（確定までは答え直せます）</div>' : '') +
        '</div><div class="rule"></div>';
   // 回答

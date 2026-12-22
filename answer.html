@@ -174,7 +174,7 @@ window.google = { script: { run: (function(){
   }
   return { withSuccessHandler: function(f){ return mk().withSuccessHandler(f); }, withFailureHandler: function(f){ return mk().withFailureHandler(f); } };
 })() } };
-var PAGE_VERSION = '2026-12-22-4';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-7';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var ORG = {};
 var INIT = null;
 function groupOf(p){ if(ORG.kind === 'ブロック') return p.kubun === 'ブロック役員' ? 'ブロック役員' : '各LOM 理事長・専務'; return String(p.kubun || '').trim() || '委員'; }
@@ -272,6 +272,7 @@ function charaSay(t, mv, pose){
   var burst = '';   // 飛び出す絵文字は付けない（ポーズと小さな動きだけ）
   return '<div class="cmsg' + (mv ? ' ' + mv : '') + '"><span class="cimg"><img alt="" src="' + (CHARA_IMG[pose] || CHARA_IMG.please) + '">' + burst + '</span><div class="cb">' + t + '</div></div>';
 }
+function POLL_URL(id){ return location.origin + location.pathname.replace(/answer\.html$/, '') + '?poll=' + encodeURIComponent(id); }
 function render(){
   var m = meeting(), hasParty = m.party === '有';
   var h = '';
@@ -294,6 +295,13 @@ function render(){
        charaSay('<span class="cg">' + esc(ORG.short || ORG.name || '') + 'の皆さん、いつもお疲れさま！</span>' + (/委員会|例会/.test(m.type || '') ? 'ぜひ出席お願いな🔥<small>' + (hasParty ? esc(m.partyName || '懇親会') + 'もみんなで盛り上がろう🍻 ' : '') + 'みんなに会えるの楽しみにしてるで！</small>' : '出欠の回答お願いな😊<small>下で名前を選んで送るだけやで</small>')) +
        '<div class="lead">上記会議の出欠確認です。下記より出欠のご回答をお願いいたします。<br><small>お名前を選び、出欠・懇親会を選んで「送信」を押してください。回答後の変更も同じ手順で上書きできます。</small></div>' +
        '</div>';
+
+  // 開催日つきの日程調整（京都会議などの出欠確認）：ここから ○△× の回答画面へ行ける
+  if(!EMBED && !ONLY && D.polls && D.polls.length){
+    var pls = PROJECT ? D.polls.filter(function(x){ return !x.project || String(x.project).trim() === PROJECT; }) : D.polls;
+    if(pls.length) h += '<div class="step"><div class="h"><span class="t">ほかの出欠確認</span><span class="opt">○△× で回答</span></div><div class="mlist">' + pls.map(function(x){ var dm = String(x.date).split('-'); var st = !S.name ? '' : ((x.answered || []).indexOf(S.name) >= 0 ? '<span class="st ok">回答済</span>' : (x.open ? '<span class="st ng">未回答</span>' : ''));
+      return '<a class="mrow" style="text-decoration:none;color:inherit" href="' + esc(POLL_URL(x.id)) + '"><span class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small></small></span><span class="t"><b>' + esc(x.title) + '</b><small>' + (x.end ? (function(){ var e = String(x.end).split('-'); return (+dm[1]) + '/' + (+dm[2]) + '〜' + (+e[1]) + '/' + (+e[2]) + '　'; })() : '') + '押すと、項目ごとの回答ページが開きます</small></span>' + st + '</a>'; }).join('') + '</div></div>';
+  }
 
   // 1 会議
   if(D.meetings.length > 1 && !EMBED){   // 埋め込み時は閲覧ページ側で会議が決まっているので出さない
