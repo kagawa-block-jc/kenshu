@@ -185,7 +185,7 @@
     #types .row button{justify-self:end}
     .mcard > div{flex-wrap:wrap}
     .mcard > div > div:first-child{min-width:70px;align-self:flex-start;border-radius:12px 0 12px 0 !important;border-right:0 !important}
-    .mcard > div > div:last-child{flex-direction:row !important;width:100%;padding:0 12px 12px !important;justify-content:flex-end}
+    .mcard > div > div:last-child{flex-direction:row !important;flex-wrap:wrap;width:100%;padding:0 12px 12px !important;justify-content:flex-end}
   }
 
   .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;display:none;z-index:60}
@@ -383,7 +383,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-12-22-31';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-33';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -586,30 +586,49 @@ function viewMeetings(){
     var tp = agendaLines(m['議題']); if(tp.length) info.push('📋 ' + esc(tp.slice(0,3).join('／')) + (tp.length > 3 ? '<span class="muted"> ほか' + (tp.length - 3) + '件</span>' : ''));
     if(m['受付開始日']){ var od = new Date(String(m['受付開始日']).slice(0,10) + 'T00:00:00'); if(od > today) info.push('<span style="color:var(--warn);font-weight:700">⏳ ' + esc(fmtD(m['受付開始日'])) + ' まで非公開</span>'); }
     // 進行状況（案内→回答→受付シート→受付→集金→予算→シナリオ）
-    var pr = m._prog, steps = [];
+    var pr = m._prog, steps = [], G = { pre: [], day: [], post: [] };   // 札は「会議の前／当日／終わったあと」に仕分けて出す
     var step = function(state, label, go, kind){ var ic = state==='ok' ? '✓' : state==='mid' ? '●' : state==='ng' ? '！' : '○'; var col = state==='ok' ? 'var(--ok)' : state==='mid' ? 'var(--warn)' : state==='ng' ? 'var(--ng)' : '#999'; var bg = state==='ok' ? '#e3f3e8' : state==='mid' ? '#fff3dc' : state==='ng' ? 'var(--ng-soft)' : '#f1f1f3'; var by = kind && pr && pr.by && pr.by[kind]; var tip = by ? by.who + '　' + by.when + '（' + by.action + '）' : '押すとそのタブへ'; return '<span class="pstep" data-go="' + go + '" data-mid="' + esc(m['会議ID']) + '" style="display:inline-flex;gap:5px;align-items:center;padding:3px 9px;border-radius:999px;background:' + bg + ';color:' + col + ';font-size:12px;font-weight:700;cursor:pointer" title="' + esc(tip) + '">' + ic + ' ' + label + '</span>'; };
     if(pr){
       var done = isPast || (d && d.getTime() === today.getTime());
-      steps.push(step(pr.notice ? 'ok' : (done ? 'ng' : 'no'), pr.notice ? '案内 送信済' + (pr.noticeDate ? ' ' + fmtD(pr.noticeDate) : '') : '案内 未送信', 'notice', 'notice'));
+      G.pre.push(step(pr.notice ? 'ok' : (done ? 'ng' : 'no'), pr.notice ? '案内 送信済' + (pr.noticeDate ? ' ' + fmtD(pr.noticeDate) : '') : '案内 未送信', 'notice', 'notice'));
       var un = pr.targets - pr.answered;
-      steps.push(step(pr.targets && !un ? 'ok' : pr.answered ? 'mid' : 'no', '回答 ' + pr.answered + '/' + pr.targets + (un ? '（未回答' + un + '）' : ''), 'notice'));
-      steps.push(step(pr.locked ? 'ok' : pr.hasSheet ? 'mid' : (done ? 'ng' : 'no'), pr.locked ? '受付シート 確定' : pr.hasSheet ? '受付シート 作成済' : '受付シート 未作成', 'reception', 'sheet'));
+      G.pre.push(step(pr.targets && !un ? 'ok' : pr.answered ? 'mid' : 'no', '回答 ' + pr.answered + '/' + pr.targets + (un ? '（未回答' + un + '）' : ''), 'notice'));
+      G.day.push(step(pr.locked ? 'ok' : pr.hasSheet ? 'mid' : (done ? 'ng' : 'no'), pr.locked ? '受付シート 確定' : pr.hasSheet ? '受付シート 作成済' : '受付シート 未作成', 'reception', 'sheet'));
       var skipped = pr.comes === -1;   // 60日より前の会議は受付シートを読んでいない
-      if(pr.hasSheet && done && !skipped) steps.push(step(pr.checked >= pr.comes && pr.comes ? 'ok' : pr.checked ? 'mid' : 'no', '受付 ' + pr.checked + '/' + pr.comes + '名', 'reception'));
-      if(D.isAdmin && pr.hasSheet && done && !skipped) steps.push(step(pr.unpaid ? 'ng' : 'ok', pr.unpaid ? '未回収 ' + pr.unpaid + '件 ' + yen(pr.unpaidAmt) : '集金 完了', 'reception'));
-      if(D.budgetTab && pr.hasSheet && done) steps.push(step(pr.budget==='ok' ? 'ok' : pr.budget==='stale' ? 'mid' : 'no', pr.budget==='ok' ? '予算 集計済' : pr.budget==='stale' ? '予算 更新あり' : '予算 未集計', 'budget'));
-      steps.push(step(pr.scenario ? 'ok' : 'no', pr.scenario ? 'シナリオ 作成済' : 'シナリオ 未作成', 'scenario', 'scenario'));
-      if(m._venueDetail === 'none' && !isPast) steps.push(step('mid', '🍺 店の詳細 未入力', 'venue'));
-      if(isPast && canEdit){ var hasRv = String(m['ふりかえり']||'').trim() || String(m['終了時刻']||'').trim(); steps.push(step(hasRv ? 'ok' : 'mid', hasRv ? 'ふりかえり 記入済' : 'ふりかえり 未記入', 'review')); }
-      if(pr.prepOn && !isPast){ var pp = pr.prep; steps.push(step(!pp ? 'no' : pp.done >= pp.total ? 'ok' : (pp.done ? 'mid' : (d && (d - today) < 2*86400000 ? 'ng' : 'no')), pp ? '🧳 準備 ' + pp.done + '/' + pp.total : '🧳 準備物', 'prep')); }
+      if(pr.hasSheet && done && !skipped) G.day.push(step(pr.checked >= pr.comes && pr.comes ? 'ok' : pr.checked ? 'mid' : 'no', '受付 ' + pr.checked + '/' + pr.comes + '名', 'reception'));
+      if(D.isAdmin && pr.hasSheet && done && !skipped) G.day.push(step(pr.unpaid ? 'ng' : 'ok', pr.unpaid ? '未回収 ' + pr.unpaid + '件 ' + yen(pr.unpaidAmt) : '集金 完了', 'reception'));
+      if(D.budgetTab && pr.hasSheet && done) G.post.push(step(pr.budget==='ok' ? 'ok' : pr.budget==='stale' ? 'mid' : 'no', pr.budget==='ok' ? '予算 集計済' : pr.budget==='stale' ? '予算 更新あり' : '予算 未集計', 'budget'));
+      G.pre.push(step(pr.scenario ? 'ok' : 'no', pr.scenario ? 'シナリオ 作成済' : 'シナリオ 未作成', 'scenario', 'scenario'));
+      if(m._venueDetail === 'none' && !isPast) G.pre.push(step('mid', '🍺 店の詳細 未入力', 'venue'));
+      if(isPast && canEdit){ var hasRv = String(m['ふりかえり']||'').trim() || String(m['終了時刻']||'').trim(); G.post.push(step(hasRv ? 'ok' : 'mid', hasRv ? 'ふりかえり 記入済' : 'ふりかえり 未記入', 'review')); }
+      if(pr.prepOn && !isPast){ var pp = pr.prep; G.pre.push(step(!pp ? 'no' : pp.done >= pp.total ? 'ok' : (pp.done ? 'mid' : (d && (d - today) < 2*86400000 ? 'ng' : 'no')), pp ? '🧳 準備 ' + pp.done + '/' + pp.total : '🧳 準備物', 'prep')); }
     }
+    steps = G.pre.concat(G.day, G.post);
     h += '<div class="card mcard" style="padding:0;margin-bottom:10px;' + (isPast ? 'opacity:.75;' : '') + (isNext ? 'border:2px solid var(--blue);' : '') + '">' +
       '<div style="display:flex;gap:14px;align-items:stretch">' +
         '<div style="min-width:88px;padding:14px 10px;text-align:center;border-right:1px solid var(--line);background:' + (isNext ? 'var(--blue)' : 'var(--bg)') + ';color:' + (isNext ? '#fff' : 'var(--ink)') + ';border-radius:12px 0 0 12px"><div style="font-size:22px;font-weight:900;line-height:1.1">' + dateBig + '</div><div style="font-size:12px">' + dow + '</div><div style="font-size:13px;font-weight:700;margin-top:4px">' + esc(m['開始時刻']||'') + '</div>' + (isNext ? '<div style="font-size:10.5px;margin-top:4px;opacity:.9">次の会議</div>' : isPast ? '<div style="font-size:10.5px;margin-top:4px;color:var(--sub)">終了</div>' : '') + '</div>' +
         '<div style="flex:1;padding:12px 4px 12px 0;min-width:0">' +
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:16px;font-weight:900">' + esc(m['会議名']) + '</span><span class="tag b">' + esc(m['会議種別']) + '</span>' + (String(m['プロジェクト']||'').trim() ? '<span class="tag" style="background:#f3e8ff;color:#6b21a8">📁 ' + esc(m['プロジェクト']) + '</span>' : '') + (counted ? (grp ? '<span class="tag g" title="この会議だけこの枠でカウント">' + esc(grp) + '枠</span>' : '') : '<span class="tag" style="background:#eee;color:#666" title="出席率に入れない">率外</span>') + '<span class="muted" style="font-size:12px">ID: ' + esc(m['会議ID']) + '</span></div>' +
           '<div style="font-size:13px;color:var(--sub);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap">' + info.map(function(x){ return '<span>' + x + '</span>'; }).join('') + '</div>' +
-          (steps.length ? '<div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap">' + steps.join('') + '</div>' : '') +
+          (steps.length ? '<div style="margin-top:9px;display:grid;gap:5px">' + [['会議の前', G.pre], ['当日', G.day], ['終わったあと', G.post]].filter(function(g){ return g[1].length; }).map(function(g){ return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="flex:0 0 6.8em;font-size:11.5px;font-weight:800;color:var(--sub);white-space:nowrap">' + g[0] + '</span>' + g[1].join('') + '</div>'; }).join('') + '</div>' : '') +
+          (canEdit && !isPast && (D.settings||{})['組織区分'] === '委員会' ? (function(){
+            var evs = String(m['行事'] || '').split(/\r?\n/).map(function(l){ var a = l.split(/[｜|]/); return { n: String(a[0] || '').trim(), t: String(a[1] || '').trim(), f: String(a[2] || '').trim() }; }).filter(function(x){ return x.n; });
+            var pn = m['懇親会'] === '有' ? (String(m['懇親会の名称'] || '').trim() || '懇親会') : '';
+            if(!evs.length && !pn) return '<div style="margin-top:9px"><button class="btn s" data-evopen-m="' + m._row + '" title="新年会・新歓・リハーサルなど、この会議と一緒に出欠を取りたい集まりを足します">＋ 一緒に出欠を取る行事（新年会・新歓など）を足す</button></div>';
+            var chip = function(bg, col, main, sub){ return '<span style="display:inline-flex;flex-direction:column;gap:1px;padding:5px 11px;border-radius:9px;background:' + bg + ';color:' + col + ';font-size:13px;font-weight:800;line-height:1.3">' + main + (sub ? '<small style="font-weight:600;font-size:11px;opacity:.85">' + sub + '</small>' : '') + '</span>'; };
+            var kind = esc(m['会議種別'] || '会議'), tm = String(m['開始時刻'] || '').trim();
+            return '<div style="margin-top:9px;border:1.5px solid var(--line);border-radius:10px;background:#fafbfd;padding:9px 12px">' +
+              '<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:7px"><b style="font-size:13px">メンバーが1回の回答で答えるもの（' + (evs.length + 1 + (pn ? 1 : 0)) + 'つ）</b><span class="muted" style="font-size:11.5px">回答画面には、時刻の早い順に並びます</span></div>' +
+              '<div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap">' +
+                (function(){   // 回答画面と同じく、時刻の早い順に並べる（時刻のないものは後ろ。懇親会は時刻がなければいちばん後ろ）
+                  var mins = function(t){ var z = String(t || '').replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); var k = z.match(/(\d{1,2})\s*[:：時]\s*(\d{2})?/); return k ? (+k[1]) * 60 + (+k[2] || 0) : null; };
+                  var L = [{ t: mins(tm), h: chip('#e6efff', 'var(--blue)', kind + (tm ? ' ' + esc(tm) + '〜' : ''), '会議そのもの') }];
+                  evs.forEach(function(x){ L.push({ t: mins(x.t), h: chip('#eef1f5', '#222', esc(x.n) + (x.t ? ' ' + esc(x.t) : ''), '行事' + (D.isAdmin && x.f ? '・会費 ¥' + esc(Number(x.f).toLocaleString('ja-JP')) : '')) }); });
+                  if(pn){ var pt = mins(m['懇親会の時間']); L.push({ t: pt === null ? 9998 : pt, h: chip('#fff3dc', '#8a5a00', esc(pn) + (String(m['懇親会の時間'] || '').trim() ? ' ' + esc(String(m['懇親会の時間']).trim()) : ''), '懇親会の欄') }); }
+                  L.forEach(function(x, i){ x.i = i; if(x.t === null) x.t = 9999; });
+                  return L.sort(function(a, b){ return a.t - b.t || a.i - b.i; }).map(function(x){ return x.h; }).join(''); })() +
+                '<button class="btn" data-evopen-m="' + m._row + '" style="border-color:var(--blue);color:var(--blue);white-space:nowrap" title="行事を足す・直す・消すときは、ここから">＋ 行事を足す・直す</button>' +
+              '</div></div>'; })() : '') +
           (canEdit && !isPast ? pollsOfMeeting(m).map(function(q){ var an = (q.summary && q.summary.answered) || 0;
             return '<div style="margin-top:9px;background:#eef4ff;border:1.5px solid #c7d8ff;border-radius:10px;padding:9px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 260px;font-size:13px;line-height:1.6"><b style="color:var(--blue)">同じ集まりの日程調整があります</b>：「' + esc(q.title) + '」（回答 ' + an + '人）<br><span class="muted" style="font-size:12px">このままだと、出欠が会議と日程調整の2か所に分かれます。会議に写すと、1か所にまとまります' + (an ? '（入っている回答も写せます）' : '') + '</span></div><button class="btn p" data-mtoev="' + esc(q.id) + '" data-mid="' + esc(m['会議ID']) + '" style="white-space:nowrap">会議に写す</button></div>'; }).join('') : '') +
           ((canEdit && (!isPast || memoLines(m['運営メモ']).length)) ? memoBlock(m, canEdit && !isPast) : '') +
@@ -618,7 +637,7 @@ function viewMeetings(){
         (canEdit ? '<div style="display:flex;flex-direction:column;gap:6px;justify-content:center;padding:10px 14px 10px 0">' +
           '<button class="btn p" data-edit-m="' + m._row + '" style="white-space:nowrap">編集</button>' +
           (isPast ? '<button class="btn" data-review-m="' + m._row + '" style="white-space:nowrap;' + ((String(m['ふりかえり']||'').trim() || String(m['終了時刻']||'').trim()) ? '' : 'border-color:var(--warn);color:#8a6100;background:#fff7e6') + '">ふりかえり</button>' : '') +
-          (D.isAdmin && (D.settings||{})['組織区分'] === '委員会' && String(m['行事']||'').trim() ? '<button class="btn" data-evfix-m="' + esc(m['会議ID']) + '" style="white-space:nowrap">行事の出欠を直す</button>' : '') +
+          (D.isAdmin && (D.settings||{})['組織区分'] === '委員会' && String(m['行事']||'').trim() && (isPast || (d && d.getTime() === today.getTime())) ? '<button class="btn" data-evfix-m="' + esc(m['会議ID']) + '" style="white-space:nowrap" title="新年会などに実際に来た・来なかったを、終わったあとに合わせます">実際の出欠に直す</button>' : '') +
           (D.isAdmin && !m._locked ? '<button class="btn s d" data-del-m="' + esc(m['会議ID']) + '" style="white-space:nowrap">削除</button>' : '') + '</div>' : '') +
       '</div></div>';
   });
@@ -719,7 +738,7 @@ function meetingForm(m){
           '</div><div class="hint" data-ev="p' + i + '" style="margin-top:6px"></div></div>'; };
       return '<details class="f wide evbox"' + (rows.length ? ' open' : '') + '><summary>＋ 会議に付く行事（昼食会・分科会など）を足す' + '<small class="' + (rows.length ? 'evn' : 'evn0') + '">' + (rows.length ? rows.length + '件あり' : 'ふだんは使いません') + '</small>' + '</summary>' + [0,1,2,3,4,5].map(function(i){ var show = i < Math.max(3, rows.length); return '<div class="evx"' + (show ? '' : ' style="display:none"') + '>' + one(i) + '</div>'; }).join('') + '<button type="button" class="btn s" id="evMore" style="margin-top:8px" onclick="(function(b){ var h = [].filter.call(document.querySelectorAll(\'.evx\'), function(e){ return e.style.display === \'none\'; }); if(h[0]) h[0].style.display = \'\'; if(h.length <= 1) b.style.display = \'none\'; })(this)"' + (rows.length >= 6 ? ' style="display:none"' : '') + '>＋ 行事をもう1つ足す（6つまで）</button>' +
         '<textarea id="f_行事" style="display:none">' + esc(m['行事'] || '') + '</textarea>' +
-        '<div class="hint">入れると、回答ページでその行事の出欠（出席／欠席）も一緒に答えてもらえる。「対象の役職」は、役職がその言葉と同じ人だけに出す（カンマや「・」で区切る。空欄＝この会議の対象者全員）。「会長」は副会長・直前会長には当たらない。下に出る名前で確かめる。会費を入れると、出席と答えた人の受付シートの「その他費」に入る（集金しないなら空欄）</div></details>';
+        '<div class="hint">入れると、回答ページでその行事の出欠も一緒に答えてもらえる（委員会で行事が2つ以上あるときは ○△× の表になる）。「対象の役職」は、役職がその言葉と同じ人だけに出す（カンマや「・」で区切る。空欄＝この会議の対象者全員）。「会長」は副会長・直前会長には当たらない。下に出る名前で確かめる。会費を入れると、出席と答えた人の受付シートの「その他費」に入る（集金しないなら空欄）</div></details>';
     })() +
     (D.projectTab ? '<div class="f"><label>プロジェクト名（任意）</label><input id="f_プロジェクト" list="projListM" value="' + esc(m['プロジェクト']||'') + '" placeholder="例：○○小委員会／地区大会準備"><datalist id="projListM">' + projectNames().map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist><div class="hint">小委員会やプロジェクトの会議に付けると、その小委員会の予定としてまとまり、案内文のURLもその小委員会用になります（登録は「プロジェクト」タブ）</div></div>' : '') +
     '<div class="f"><label>担当者（任意）</label><input id="f_担当者" list="ownerList" value="' + esc(m['担当者']||'') + '" placeholder="空欄＝表示しない"><datalist id="ownerList">' + (D.members||[]).filter(function(p){ return String(p['権限']||'').trim(); }).map(function(p){ return '<option value="' + esc(p['氏名']) + '">' + esc(p['権限']) + '</option>'; }).join('') + '</datalist><div class="hint">この会議の運営を任せる人。入れるとカードに「担当：○○」と出る</div></div>' +
@@ -846,7 +865,7 @@ function delMeeting(id){
 
 /* ---------- 行事の出欠を直す（委員会の幹事だけ。新年会などは受付チェックがないので、終わったあとに実際に合わせる） ---------- */
 function openEvFix(id){
-  showModal('<div class="mh"><h3>行事の出欠を直す</h3><button class="btn s" id="mClose">閉じる</button></div><div class="err" id="mErr"></div><div class="mb" style="display:block"><div id="evfBody" class="muted">読み込み中…</div></div><div class="mf"><button class="btn" id="mCancel">閉じる</button></div>');
+  showModal('<div class="mh"><h3>行事の出欠を、実際に合わせて直す</h3><button class="btn s" id="mClose">閉じる</button></div><div class="err" id="mErr"></div><div class="mb" style="display:block"><div id="evfBody" class="muted">読み込み中…</div></div><div class="mf"><button class="btn" id="mCancel">閉じる</button></div>');
   var draw = function(P){
     var box = document.getElementById('evfBody'); if(!box) return;
     var col = function(v){ return v === '出席' ? 'var(--ok)' : v === '欠席' ? 'var(--ng)' : v === '未定' ? '#b8860b' : 'var(--sub)'; };
@@ -1522,7 +1541,7 @@ function openPeople(id){
       sec(esc(P.partyName || '懇親会') + 'に出た人', party, 'ok', '懇親会に出席と答えて受付をした人と、懇親会費を受け取った人') +
       (P.sheetUrl ? '<div style="margin-top:10px"><a href="' + esc(P.sheetUrl) + '" target="_blank" rel="noopener" style="font-size:13px">スプレッドシートの受付シートを開く ↗</a></div>' : '') +
       // 出席率の修正（委員会の幹事だけ）：受付のチェックとちがう人を、1人ずつ直す
-      (P.fixOn && P.hasEvents ? '<div style="margin-top:14px"><button class="btn" id="pplToEv">行事（新年会など）の出欠を直す →</button></div>' : '') +
+      (P.fixOn && P.hasEvents ? '<div style="margin-top:14px"><button class="btn" id="pplToEv">行事（新年会など）の実際の出欠に直す →</button></div>' : '') +
       (P.fixOn ? '<div style="margin-top:14px;border:1.5px solid #f3c1c1;background:#fff5f5;border-radius:10px;padding:12px 14px"><b style="color:var(--ng)">出席率の修正（幹事用）</b>' +
         '<div class="muted" style="font-size:12px;margin:4px 0 8px;line-height:1.6">出席率は、当日受付のチェックで決まります。出席を押しまちがえた人は「欠席」に、チェックの付け忘れは「出席」に、ここで直せます。直した人には「修正」と出ます。受付シートと会費の記録は変わりません。直したあとは「出席状況」のページで「最新に更新」を押してください</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px">' + R.filter(function(x){ return x.k !== 'オブザーバー'; }).map(function(x){
@@ -2094,7 +2113,7 @@ function pollToEvForm(p, preId){
     busy(true);
     api().withSuccessHandler(function(r){ POLLS = r.polls; (D.meetings || []).forEach(function(m){ if(String(m['会議ID']) === r.meetingId) m['行事'] = r.events; }); closeModal(true); TAB = 'meetings'; render();
         var msg = '会議に写しました' + (r.added.length ? '（行事：' + r.added.join('・') + '）' : '') + (cp.checked ? '。回答 ' + r.copied.length + '人分を写しました' : '') + (r.kept ? '。回答を1人も写せなかったので、日程調整は取り消していません' : '');
-        if(r.skipped && r.skipped.length) showNote('回答を写せなかった人がいます', '<p>写せた人：<b>' + r.copied.length + '人</b>　写せなかった人：<b>' + r.skipped.length + '人</b>' + (r.kept ? '<br><b style="color:var(--ng)">1人も写せなかったので、日程調整は取り消していません。</b>会議の「受付開始日」や回答の受付を確かめて、もう一度写してください' : '') + '</p><p>次の人の回答は、会議に入りませんでした。会議の回答ページで、答えてもらってください。</p><ul>' + r.skipped.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'); else toast(msg + '。これからは、この会議だけで出欠を取ります（会議の「編集」で、懇親会と会費を確かめてください）'); })
+        if(r.skipped && r.skipped.length) showNote('回答を写せなかった人がいます', '<p>写せた人：<b>' + r.copied.length + '人</b>　写せなかった人：<b>' + r.skipped.length + '人</b>' + (r.kept ? '<br><b style="color:var(--ng)">1人も写せなかったので、日程調整は取り消していません。</b>会議の「受付開始日」や回答の受付を確かめて、もう一度写してください' : '') + '</p><p>次の人の回答は、会議に入りませんでした。会議の回答ページで、答えてもらってください。</p><ul>' + r.skipped.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'); else toast(msg + '。これからは、この会議だけで出欠を取ります。行事をあとから足すときは、会議のカードの「行事を足す・直す」から'); })
       .withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminPollToEvents(TOKEN, p.id, sel.value, list, cc.checked, cp.checked);
   };
 }
@@ -2778,6 +2797,12 @@ function bind(){
   var d = document.getElementById('addT'); if(d) d.onclick = function(){ var box = document.getElementById('types'); var i = box.querySelectorAll('.row[data-i]').length; box.insertAdjacentHTML('beforeend', typeRow({name:'',vote:false,rule:'',group:''}, i)); bind(); markTypes(); var nr = box.querySelectorAll('.row[data-i]'); var ni = nr[nr.length - 1].querySelector('.tn'); if(ni) ni.focus(); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-edit-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openMeeting(x.dataset.editM); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-review-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openReview(x.dataset.reviewM); }; });
+  // 会議の編集を、行事の欄が開いた状態で出す（⑦細かい設定は畳まれているので、ここから直接行けるように）
+  Array.prototype.forEach.call(document.querySelectorAll('[data-evopen-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openMeeting(x.dataset.evopenM);
+    setTimeout(function(){ var bx = document.querySelector('.modal .evbox'); if(!bx) return; var fd = bx.closest('details.fs'); if(fd) fd.open = true; bx.open = true;
+      bx.style.outline = '3px solid #7aa7ff'; bx.style.outlineOffset = '4px'; setTimeout(function(){ bx.style.outline = ''; }, 2500);
+      bx.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var first = Array.prototype.filter.call(bx.querySelectorAll('[data-ev^="n"]'), function(e){ return !e.value && e.offsetParent; })[0]; if(first) try { first.focus({ preventScroll: true }); } catch(z){} }, 450); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-mtoev]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); var q = ((POLLS && POLLS.polls) || []).filter(function(z){ return z.id === x.dataset.mtoev; })[0]; if(q) pollToEvForm(q, x.dataset.mid); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-evfix-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openEvFix(x.dataset.evfixM); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-del-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); delMeeting(x.dataset.delM); }; });
