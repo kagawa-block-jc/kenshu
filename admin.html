@@ -381,7 +381,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-12-22-7';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-9';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -1886,7 +1886,7 @@ function viewPolls(){
       });
       if(p.count){ var cr = p.countRows || [], nA = cr.filter(function(x){ return x.result === '出席'; }).length, nX = cr.filter(function(x){ return x.result === '欠席'; }).length;
         h += '<div style="margin-top:12px;border:1.5px solid #f3c6c4;background:#fef6f5;border-radius:10px;padding:10px 12px"><div style="font-weight:900;color:#b3261e;font-size:14px">' + esc(p.count) + 'の出席率に数えます<span class="muted" style="font-weight:500;font-size:12.5px;margin-left:8px">開催日 ' + esc(fmtD(p.eventDate)) + (p.eventEnd ? '〜' + esc(fmtD(p.eventEnd)) : '') + '　出席 ' + nA + '名／欠席 ' + nX + '名／未回答 ' + (cr.length - nA - nX) + '名</span></div>' +
-          '<div class="muted" style="font-size:12.5px;margin:4px 0 8px">○か△が1つでもあれば出席、全部×なら欠席です。実際とちがう人は、下のボタンで直せます（直した人には「修正」と出ます）。開催日を過ぎても未回答の人は欠席になります。直したあとは「出席状況」のページで「最新に更新」を押してください</div>' +
+          '<div class="muted" style="font-size:12.5px;margin:4px 0 8px">' + (p.countItem ? '「' + esc(p.countItem) + '」が ○か△なら出席、×なら欠席です（ほかの項目は数えません）。' : '○か△が1つでもあれば出席、全部×なら欠席です。') + '実際とちがう人は、下のボタンで直せます（直した人には「修正」と出ます）。開催日を過ぎても未回答の人は欠席になります。直したあとは「出席状況」のページで「最新に更新」を押してください</div>' +
           (canEdit ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px">' + cr.map(function(x){ var col = x.result === '出席' ? 'var(--ok)' : x.result === '欠席' ? 'var(--ng)' : 'var(--sub)';
             return '<div style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px"><span style="flex:1;min-width:0;font-size:13.5px"><b>' + esc(x.name) + '</b> <span style="color:' + col + ';font-weight:700">' + esc(x.result || '未回答') + '</span>' + (x.fix ? ' <span class="tag y" style="font-size:11px">修正</span>' : '') + '</span>' +
               '<button class="btn s" data-pfix="出席" data-pid="' + esc(p.id) + '" data-pname="' + esc(x.name) + '"' + (x.result === '出席' ? ' disabled' : '') + '>出席</button><button class="btn s" data-pfix="欠席" data-pid="' + esc(p.id) + '" data-pname="' + esc(x.name) + '"' + (x.result === '欠席' ? ' disabled' : '') + '>欠席</button>' + (x.fix ? '<button class="btn s" data-pfix="" data-pid="' + esc(p.id) + '" data-pname="' + esc(x.name) + '" title="回答どおりに戻す">戻す</button>' : '') + '</div>'; }).join('') + '</div>' : '') + '</div>'; }
@@ -1964,7 +1964,8 @@ function pollForm(p){
     F_END + '<section class="fs s4" id="p_countSec"><h4>予定への表示・出席率<small>京都会議など、日にちが決まっている事業の出欠を聞くとき</small></h4><div class="fg">' +
       '<div class="f" id="p_eventBox"><label>開催日（初日） <span class="rc">入力推奨</span></label><input id="p_eventDate" type="date" value="' + esc(p.eventDate || '') + '"><div class="hint">事業の日。入れると、出欠状況ページの「今後の予定」に、会議と同じ並びで出ます（みんなが1つのページで答えられます）。日にちをこれから決める日程調整では、空のままにします。例会・委員会など会議として登録してあるものは、会議の方で出欠を取るので、日程調整は作らなくて大丈夫です</div></div>' +
       '<div class="f"><label>最終日（何日かあるときだけ）</label><input id="p_eventEnd" type="date" value="' + esc(p.eventEnd || '') + '"><div class="hint">例：京都会議が 1/23〜1/24 なら、開催日に 1/23、ここに 1/24。予定の一覧や回答の画面に「1/23〜1/24」と出ます。1日だけなら空のままにします</div></div>' +
-      '<div class="f wide" id="p_countBox"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="p_count" style="width:auto"' + (p.count ? ' checked' : '') + '> 渉外の出席率に数える（開催日が必要です）</label><div class="hint">チェックすると、○か△が1つでもある人を「渉外に出席」として出席状況に数えます（全部×は欠席）。終わったあと、集計の画面で1人ずつ直せます。チェックの付け外しは、あとからでもできます</div></div>' +
+      '<div class="f wide" id="p_countBox"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="p_count" style="width:auto"' + (p.count ? ' checked' : '') + '> <span id="p_countLabel">出席率に数える</span>（開催日が必要です）</label><div class="hint">チェックすると、出席状況の表に列として入り、出席率に数えます。終わったあと、集計の画面で1人ずつ直せます。チェックの付け外しは、あとからでもできます。会議にも同じ例会を登録しているときは、2回数えないよう、会議の方の「カウント」を「しない」にしてください</div></div>' +
+      '<div class="f wide" id="p_countItemBox" style="display:none"><label>数える項目</label><select id="p_countItem"></select><div class="hint">「どれか1つでも」＝○か△が1つでもあれば出席（京都会議などの渉外向け）。項目を選ぶと、その項目が ○か△の人だけ出席になり、ほかの項目（新歓・新年会など）は出欠確認だけになります</div></div>' +
     '</div></section>' + fSec('s3', '③ 聞くこと', '日にちの候補か、項目ごとの出欠か') +
     '<div class="f wide"><label>聞き方 <span class="rq">必須</span></label><div style="display:flex;gap:18px;flex-wrap:wrap;padding:4px 0"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400;font-size:14px;color:var(--ink)"><input type="radio" name="p_mode" value="date" style="width:auto"' + (isItems ? '' : ' checked') + '> 日にちの候補（いつが空いているか）</label><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400;font-size:14px;color:var(--ink)"><input type="radio" name="p_mode" value="items" style="width:auto"' + (isItems ? ' checked' : '') + '> 項目ごとの出欠（京都会議・LOMナイト・宿泊など）</label></div></div>' +
     '<div class="f wide" id="p_itemsBox"' + (isItems ? '' : ' style="display:none"') + '><label>項目（1行に1つ）</label><textarea id="p_items" style="min-height:120px" placeholder="例：\n1/23 京都会議\n1/23 LOMナイト\n1/23 宿泊\n1/24 京都会議">' + esc(isItems ? p.cands.map(function(c){ return c.label; }).join('\n') : '') + '</textarea><div class="hint">1行が1つの項目になり、それぞれ ○△× で答えてもらえます。入れた順のまま並びます</div></div>' +
@@ -1984,10 +1985,22 @@ function pollForm(p){
   // 渉外のとき：出席率の欄を出す。タイトルに決まった事業名（設定「渉外でカウントする事業」）が入っていれば、自動でチェック（手で変えたあとは触らない）
   (function(){ var kd = document.getElementById('p_kind'), ck = document.getElementById('p_count'), tl = document.getElementById('p_title'), sc = document.getElementById('p_countSec'), eb = document.getElementById('p_eventBox'); if(!kd || !ck) return;
     var touched = !!p.id, names = (POLLS && POLLS.countNames) || [];
-    var cb = document.getElementById('p_countBox');
-    var sync = function(){ var isS = kd.value === '渉外'; cb.style.display = isS ? '' : 'none';
-      if(isS && !touched){ var t = tl.value; ck.checked = names.some(function(n){ return n && t.indexOf(n) >= 0; }); } };
-    kd.addEventListener('change', sync); tl.addEventListener('input', sync); ck.addEventListener('change', function(){ touched = true; sync(); }); sync(); })();
+    var cb = document.getElementById('p_countBox'), cl = document.getElementById('p_countLabel'), ib = document.getElementById('p_countItemBox'), isel = document.getElementById('p_countItem'), ita = document.getElementById('p_items');
+    var COUNT_KINDS = ['渉外', '例会'], itemPick = p.countItem || '', itemTouched = !!p.id && !!p.count;
+    var itemsNow = function(){ var m = document.querySelector('input[name=p_mode]:checked'); return (m && m.value === 'items' && ita) ? ita.value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean) : []; };
+    var sync = function(){ var k = kd.value, isC = COUNT_KINDS.indexOf(k) >= 0; cb.style.display = isC ? '' : 'none'; cl.textContent = '「' + k + '」の出席率に数える';
+      if(isC && !touched){ var t = tl.value; ck.checked = k === '例会' ? true : names.some(function(n){ return n && t.indexOf(n) >= 0; }); }
+      var its = itemsNow();
+      // 例会：まだ選んでいなければ、「例会」と入っている項目を自動で選ぶ（渉外は「どれか1つでも」のまま）
+      if(!itemTouched) itemPick = k === '例会' ? (its.filter(function(x){ return x.indexOf('例会') >= 0; })[0] || '') : '';
+      if(its.indexOf(itemPick) < 0) itemPick = itemTouched ? '' : itemPick;
+      isel.innerHTML = '<option value="">どれか1つでも ○か△なら出席</option>' + its.map(function(x){ return '<option value="' + esc(x) + '"' + (x === itemPick ? ' selected' : '') + '>「' + esc(x) + '」だけで数える</option>'; }).join('');
+      ib.style.display = (isC && ck.checked && its.length) ? '' : 'none'; };
+    kd.addEventListener('change', sync); tl.addEventListener('input', sync); ck.addEventListener('change', function(){ touched = true; sync(); });
+    isel.addEventListener('change', function(){ itemTouched = true; itemPick = isel.value; });
+    if(ita) ita.addEventListener('input', sync);
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=p_mode]'), function(r){ r.addEventListener('change', sync); });
+    sync(); })();
   Array.prototype.forEach.call(document.querySelectorAll('input[name=p_mode]'), function(r){ r.onchange = function(){ var it = r.value === 'items' && r.checked; if(!r.checked) return; document.getElementById('p_itemsBox').style.display = it ? '' : 'none'; document.getElementById('p_dateBox').style.display = it ? 'none' : ''; }; });
   var bindRm = function(){ Array.prototype.forEach.call(box.querySelectorAll('.pc_rm'), function(b){ b.onclick = function(){ if(box.querySelectorAll('.pcand').length > 1) b.closest('.pcand').remove(); else { b.closest('.pcand').querySelector('.pc_d').value = ''; } }; }); };
   bindRm();
@@ -2021,14 +2034,14 @@ function pollForm(p){
       : Array.prototype.map.call(box.querySelectorAll('.pcand'), function(r){ var d = r.querySelector('.pc_d').value, t = r.querySelector('.pc_t').value; return d ? d + (t ? ' ' + t : '') : ''; }).filter(Boolean);
     if(!document.getElementById('p_title').value.trim()) return showErr('タイトルを入れてください');
     if(!cands.length) return showErr(itemsMode ? '項目を1つ以上入れてください（1行に1つ）' : '候補日を1つ以上入れてください');
-    if(document.getElementById('p_kind').value === '渉外' && document.getElementById('p_count').checked && !document.getElementById('p_eventDate').value) return showErr('出席率に数えるときは、開催日を入れてください');
+    if(['渉外', '例会'].indexOf(document.getElementById('p_kind').value) >= 0 && document.getElementById('p_count').checked && !document.getElementById('p_eventDate').value) return showErr('出席率に数えるときは、開催日を入れてください');
     var eS = document.getElementById('p_eventDate').value, eE = document.getElementById('p_eventEnd').value;
     if(eE && !eS) return showErr('最終日を入れるときは、開催日（初日）も入れてください');
     if(eE && eS && eE < eS) return showErr('最終日が、開催日（初日）より前になっています');
     busy(true);
     api().withSuccessHandler(function(r){ busy(false); POLLS = r; closeModal(true); rerender('polls', viewPolls); toast('保存しました'); })
       .withFailureHandler(function(e){ busy(false); showErr(e.message); })
-      .adminPollSave(TOKEN, { id: p.id || '', title: document.getElementById('p_title').value, kind: document.getElementById('p_kind').value, project: document.getElementById('p_project').value, owner: document.getElementById('p_owner').value, type: document.getElementById('p_type').value, deadline: document.getElementById('p_deadline').value, note: document.getElementById('p_note').value, docs: document.getElementById('p_docs').value, cands: cands, count: (document.getElementById('p_kind').value === '渉外' && document.getElementById('p_count').checked) ? '渉外' : '', eventDate: document.getElementById('p_eventDate').value, eventEnd: document.getElementById('p_eventEnd').value });
+      .adminPollSave(TOKEN, { id: p.id || '', title: document.getElementById('p_title').value, kind: document.getElementById('p_kind').value, project: document.getElementById('p_project').value, owner: document.getElementById('p_owner').value, type: document.getElementById('p_type').value, deadline: document.getElementById('p_deadline').value, note: document.getElementById('p_note').value, docs: document.getElementById('p_docs').value, cands: cands, count: (['渉外', '例会'].indexOf(document.getElementById('p_kind').value) >= 0 && document.getElementById('p_count').checked) ? document.getElementById('p_kind').value : '', countItem: (itemsMode ? document.getElementById('p_countItem').value : ''), eventDate: document.getElementById('p_eventDate').value, eventEnd: document.getElementById('p_eventEnd').value });
   };
 }
 function bindPolls(){
