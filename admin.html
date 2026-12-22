@@ -381,7 +381,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-12-22-9';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-10';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -1964,7 +1964,7 @@ function pollForm(p){
     F_END + '<section class="fs s4" id="p_countSec"><h4>予定への表示・出席率<small>京都会議など、日にちが決まっている事業の出欠を聞くとき</small></h4><div class="fg">' +
       '<div class="f" id="p_eventBox"><label>開催日（初日） <span class="rc">入力推奨</span></label><input id="p_eventDate" type="date" value="' + esc(p.eventDate || '') + '"><div class="hint">事業の日。入れると、出欠状況ページの「今後の予定」に、会議と同じ並びで出ます（みんなが1つのページで答えられます）。日にちをこれから決める日程調整では、空のままにします。例会・委員会など会議として登録してあるものは、会議の方で出欠を取るので、日程調整は作らなくて大丈夫です</div></div>' +
       '<div class="f"><label>最終日（何日かあるときだけ）</label><input id="p_eventEnd" type="date" value="' + esc(p.eventEnd || '') + '"><div class="hint">例：京都会議が 1/23〜1/24 なら、開催日に 1/23、ここに 1/24。予定の一覧や回答の画面に「1/23〜1/24」と出ます。1日だけなら空のままにします</div></div>' +
-      '<div class="f wide" id="p_countBox"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="p_count" style="width:auto"' + (p.count ? ' checked' : '') + '> <span id="p_countLabel">出席率に数える</span>（開催日が必要です）</label><div class="hint">チェックすると、出席状況の表に列として入り、出席率に数えます。終わったあと、集計の画面で1人ずつ直せます。チェックの付け外しは、あとからでもできます。会議にも同じ例会を登録しているときは、2回数えないよう、会議の方の「カウント」を「しない」にしてください</div></div>' +
+      '<div class="f wide" id="p_countBox"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="p_count" style="width:auto"' + (p.count ? ' checked' : '') + '> <span id="p_countLabel">出席率に数える</span>（開催日が必要です）</label><div class="hint">チェックすると、出席状況の表に列として入り、出席率に数えます。終わったあと、集計の画面で1人ずつ直せます。チェックの付け外しは、あとからでもできます。会議にも同じ例会を登録しているときは、2回数えないよう、会議の方の「カウント」を「しない」にしてください。<b>会費を集める集まり（例会＋新年会＋新歓など）は、日程調整ではなく「会議」で作るのがおすすめです</b>（会議の「付く行事」に新年会などを入れると、1回の回答でまとめて聞けて、受付で会費も集められます）</div></div>' +
       '<div class="f wide" id="p_countItemBox" style="display:none"><label>数える項目</label><select id="p_countItem"></select><div class="hint">「どれか1つでも」＝○か△が1つでもあれば出席（京都会議などの渉外向け）。項目を選ぶと、その項目が ○か△の人だけ出席になり、ほかの項目（新歓・新年会など）は出欠確認だけになります</div></div>' +
     '</div></section>' + fSec('s3', '③ 聞くこと', '日にちの候補か、項目ごとの出欠か') +
     '<div class="f wide"><label>聞き方 <span class="rq">必須</span></label><div style="display:flex;gap:18px;flex-wrap:wrap;padding:4px 0"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400;font-size:14px;color:var(--ink)"><input type="radio" name="p_mode" value="date" style="width:auto"' + (isItems ? '' : ' checked') + '> 日にちの候補（いつが空いているか）</label><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400;font-size:14px;color:var(--ink)"><input type="radio" name="p_mode" value="items" style="width:auto"' + (isItems ? ' checked' : '') + '> 項目ごとの出欠（京都会議・LOMナイト・宿泊など）</label></div></div>' +
