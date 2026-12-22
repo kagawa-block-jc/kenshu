@@ -383,7 +383,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-12-22-34';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-38';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -629,6 +629,8 @@ function viewMeetings(){
                   return L.sort(function(a, b){ return a.t - b.t || a.i - b.i; }).map(function(x){ return x.h; }).join(''); })() +
                 '<button class="btn" data-evopen-m="' + m._row + '" style="border-color:var(--blue);color:var(--blue);white-space:nowrap" title="行事を足す・直す・消すときは、ここから">＋ 行事を足す・直す</button>' +
               '</div></div>'; })() : '') +
+          (canEdit && !isPast ? pollDupsOfMeeting(m).map(function(q){
+            return '<div style="margin-top:9px;background:#fff5f5;border:1.5px solid #f3c1c1;border-radius:10px;padding:9px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 260px;font-size:13px;line-height:1.6"><b style="color:var(--ng)">同じ集まりが、日程調整にもあります（重なっています）</b>：「' + esc(q.title) + '」<br><span style="font-size:12px;color:#3d4756">このままだと、メンバーの画面に2つ出て、出席率にも2回数えられます。日程調整のほうは数えるのをやめて、会議にまとめてください</span></div><button class="btn p" data-mdup="' + esc(q.id) + '" data-mid="' + esc(m['会議ID']) + '" style="white-space:nowrap">数えるのをやめて、会議に写す</button></div>'; }).join('') : '') +
           (canEdit && !isPast ? pollsOfMeeting(m).map(function(q){ var an = (q.summary && q.summary.answered) || 0;
             return '<div style="margin-top:9px;background:#eef4ff;border:1.5px solid #c7d8ff;border-radius:10px;padding:9px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 260px;font-size:13px;line-height:1.6"><b style="color:var(--blue)">同じ集まりの日程調整があります</b>：「' + esc(q.title) + '」（回答 ' + an + '人）<br><span class="muted" style="font-size:12px">このままだと、出欠が会議と日程調整の2か所に分かれます。会議に写すと、1か所にまとまります' + (an ? '（入っている回答も写せます）' : '') + '</span></div><button class="btn p" data-mtoev="' + esc(q.id) + '" data-mid="' + esc(m['会議ID']) + '" style="white-space:nowrap">会議に写す</button></div>'; }).join('') : '') +
           ((canEdit && (!isPast || memoLines(m['運営メモ']).length)) ? memoBlock(m, canEdit && !isPast) : '') +
@@ -1974,7 +1976,9 @@ function viewPolls(){
           (canEdit && st === '確定' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '">確定を取り消す</button>' : '') +
           (canEdit && st === '取消' ? '<button class="btn s" data-pstate="受付中" data-pid="' + esc(p.id) + '" title="取り消した日程調整を、受付中に戻します。入っていた回答もそのまま戻ります">取消を戻す</button>' : '') +
           (canEdit && st !== '取消' && st !== '確定' ? '<button class="btn s" data-pstate="取消" data-pid="' + esc(p.id) + '" title="メンバーの画面から消します。回答は残り、あとで戻せます">取消（あとで戻せる）</button>' : '');
-        return row('次にすること', next, true) + row('メンバーへ', ask) + row('集計', sum) + row('受付', stt); })();
+        var dupM = canEdit && pollIsDup(p) ? meetingOfPoll(p) : null;
+        var dup = dupM ? '<div style="margin-top:8px;background:#fff5f5;border:1.5px solid #f3c1c1;border-radius:10px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:0 0 6.6em;white-space:nowrap;font-size:11.5px;font-weight:800;color:var(--ng)">次にすること</span><button class="btn p" data-mdup="' + esc(p.id) + '" data-mid="' + esc(dupM['会議ID']) + '">数えるのをやめて、会議に写す</button><span style="font-size:12px;flex:1 1 200px;color:#3d4756"><b style="color:var(--ng)">同じ集まりが会議にもあります：' + esc(fmtD(dupM['開催日'])) + '　' + esc(dupM['会議名']) + '</b>。このままだと、メンバーの画面に2つ出て、出席率にも2回数えられます</span></div>' : '';
+        return dup + row('次にすること', next, true) + row('メンバーへ', ask) + row('集計', sum) + row('受付', stt); })();
     if(open){
       h += '<div class="plist" style="margin-top:12px">';
       s.ranked.forEach(function(r, i){
@@ -2044,7 +2048,12 @@ function pollSameAsMeeting(p, m){
   var c = (p.cands || []).filter(function(c){ return c.free; })[0], k = c && pollNz(c.label).match(/^(\d{1,2})[\/月](\d{1,2})/);
   return !!k && ((+k[1]) + '/' + (+k[2])) === md;
 }
-function pollsAnyLinked(){ return (D.meetings || []).some(function(m){ return pollsOfMeeting(m).length; }); }
+/* 「出席率に数える」設定のまま、同じ集まりが会議にもある日程調整（渉外は除く）。メンバーに2つ出て、出席率にも2回数えられる状態 */
+function pollIsDup(p){ return !!p && p.state !== '取消' && p.state !== '確定' && !!p.count && p.kind !== '渉外' && (p.cands || []).some(function(c){ return c.free; }); }
+function pollDupsOfMeeting(m){ return ((POLLS && POLLS.polls) || []).filter(function(p){ return pollIsDup(p) && pollSameAsMeeting(p, m); }); }
+/* 数えるのをやめてから、会議に写す画面を開く */
+function pollUncountThenCopy(pid, mid){ busy(true); api().withSuccessHandler(function(r){ busy(false); POLLS = r; var q = (r.polls || []).filter(function(z){ return z.id === pid; })[0]; if(TAB === 'polls') rerender('polls', viewPolls); else if(TAB === 'meetings') rerender('meetings', viewMeetings); if(q) pollToEvForm(q, mid); }).withFailureHandler(function(e){ busy(false); toast('エラー：' + e.message); }).adminPollUncount(TOKEN, pid); }
+function pollsAnyLinked(){ return (D.meetings || []).some(function(m){ return pollsOfMeeting(m).length || pollDupsOfMeeting(m).length; }); }
 function pollsOfMeeting(m){ return ((POLLS && POLLS.polls) || []).filter(function(p){ return pollCanCopy(p) && pollSameAsMeeting(p, m); }); }
 function meetingOfPoll(p){ var t = new Date(); t.setHours(0,0,0,0); return (D.meetings || []).filter(function(m){ var d = new Date(m['開催日']); return m['会議ID'] && !isNaN(d) && d >= t && pollSameAsMeeting(p, m); })[0] || null; }
 function pollToEvForm(p, preId){
@@ -2247,13 +2256,14 @@ function bindPolls(){
   Array.prototype.forEach.call(document.querySelectorAll('[data-chip="mf"]'), function(b){ b.onclick = function(){ MEET_F = b.dataset.val; rerender('meetings', viewMeetings); }; });
   var a = document.getElementById('addPoll'); if(a) a.onclick = function(){ if(!POLLS) return toast('読み込み中…'); pollForm(null); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-ptoggle]'), function(b){ b.onclick = function(){ POLL_OPEN[b.dataset.ptoggle] = !POLL_OPEN[b.dataset.ptoggle]; rerender('polls', viewPolls); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mdup]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); pollUncountThenCopy(x.dataset.mdup, x.dataset.mid || ''); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-ptoev]'), function(b){ b.onclick = function(){ var p = POLLS.polls.filter(function(x){ return x.id === b.dataset.ptoev; })[0]; if(p) pollToEvForm(p); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-pedit]'), function(b){ b.onclick = function(){ var p = POLLS.polls.filter(function(x){ return x.id === b.dataset.pedit; })[0]; if(p) pollForm(p); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-pstate]'), function(b){ b.onclick = function(){
     var st = b.dataset.pstate, id = b.dataset.pid;
     var pp = POLLS.polls.filter(function(x){ return x.id === id; })[0] || {};
-    var msg = st === '取消' ? 'この日程調整を取り消します。回答は残りますが、閲覧ページには出なくなります。' : st === '締切' ? '受付を締め切ります。閲覧ページでは「締切」と表示され、答え直しはできます。' : st === '確定' ? '採用した日（' + (pp.fixedLabel || '') + '）で確定します。確定すると答え直しはできなくなります。' : '受付中に戻します。';
-    confirmBox(st === '取消' ? '取り消しますか？' : st === '締切' ? '締め切りますか？' : st === '確定' ? '確定しますか？' : '受付中に戻しますか？', msg, function(){ busy(true); api().withSuccessHandler(function(r){ busy(false); closeModal(true); POLLS = r; rerender('polls', viewPolls); toast('変更しました'); }).withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminPollState(TOKEN, id, st, ''); }, st === '取消');
+    var msg = st === '取消' ? 'この日程調整を取り消します。メンバーの画面には出なくなります。入っている回答は残ります。あとで「取消を戻す」を押せば、元に戻せます。' : st === '締切' ? '受付を締め切ります。閲覧ページでは「締切」と表示され、答え直しはできます。' : st === '確定' ? '採用した日（' + (pp.fixedLabel || '') + '）で確定します。確定すると答え直しはできなくなります。' : '受付中に戻します。';
+    confirmBox(st === '取消' ? '取り消しますか？' : st === '締切' ? '締め切りますか？' : st === '確定' ? '確定しますか？' : '受付中に戻しますか？', msg, function(){ busy(true); api().withSuccessHandler(function(r){ busy(false); closeModal(true); POLLS = r; rerender('polls', viewPolls); toast('変更しました'); }).withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminPollState(TOKEN, id, st, ''); }, false);   // 取消はあとで戻せるので、「元に戻せない操作」の赤い確認にはしない
   }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-pfix]'), function(b){ b.onclick = function(){ var id = b.dataset.pid; b.disabled = true;
     api().withSuccessHandler(function(r){ POLLS = r; POLL_OPEN[id] = true; rerender('polls', viewPolls); toast('直しました。「出席状況」のページで「最新に更新」を押すと反映されます'); }).withFailureHandler(function(e){ b.disabled = false; toast('エラー：' + e.message); }).adminPollFix(TOKEN, id, b.dataset.pname, b.dataset.pfix); }; });
@@ -2402,8 +2412,16 @@ function viewFeedback(){
   var rows = FB.items.filter(function(x){ return FB_SHOW_DONE || (x.state!=='対応済' && x.state!=='見送り'); });
   h += '<div class="card tbl"><table><thead><tr><th>日時</th><th>投稿者</th><th>区分</th><th>画面</th><th>内容</th><th>状態</th><th>マスター回答</th>' + (FB.isMaster ? '<th></th>' : '') + '</tr></thead><tbody>' +
     (rows.length ? rows.map(function(x){ return '<tr><td class="muted" style="font-size:12px">' + esc(x.at) + '</td><td>' + esc(x.who) + '</td><td><span class="tag b">' + esc(x.kind) + '</span></td><td class="muted">' + esc(x.screen) + '</td><td style="white-space:normal;min-width:260px">' + esc(x.body).replace(/\n/g,'<br>') + '</td><td><span class="tag ' + tagOf(x.state) + '">' + esc(x.state) + '</span></td><td style="white-space:normal;min-width:200px;font-size:13px">' + esc(x.reply).replace(/\n/g,'<br>') + (x.reply ? '<div class="muted" style="font-size:11px">' + esc(fmtD(x.updated)) + '</div>' : '') + '</td>' + (FB.isMaster ? '<td><button class="btn s" data-fbed="' + x._row + '">回答</button></td>' : '') + '</tr>'; }).join('') : '<tr><td colspan="8" class="empty">まだありません</td></tr>') + '</tbody></table></div>';
+  if(FB.owlq){
+    var oq = FB.owlq;
+    h += '<div class="card" style="margin-top:14px;padding:14px 16px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">案内役が答えを絞れなかった質問（' + oq.length + '件）</h3><span style="flex:1"></span>' +
+      (oq.length ? '<button class="btn p" id="oqCopy">まとめてコピー</button>' + (FB.isMaster ? '<button class="btn" id="oqClear">渡し終えたので消す</button>' : '') : '') + '</div>' +
+      '<div class="muted" style="font-size:12.5px;margin-top:6px">右下の案内役に言葉で聞いて、答えが1つに決まらなかった質問が、ここに自動でたまります。誰が聞いたかは残りません。「まとめてコピー」して仕組みを直す人に渡すと、次から答えられるように直せます。</div>' +
+      (oq.length ? '<div class="tbl" style="margin-top:10px;max-height:360px;overflow:auto"><table><thead><tr><th>日時</th><th style="white-space:nowrap">ページ</th><th>聞かれたこと</th><th>案内役が出したもの</th></tr></thead><tbody>' + oq.map(function(x){ return '<tr><td class="muted" style="font-size:12px">' + esc(x.at) + '</td><td class="muted" style="white-space:nowrap">' + esc(x.screen) + '</td><td style="white-space:normal;min-width:220px"><b>' + esc(x.q) + '</b></td><td style="white-space:normal;min-width:220px;font-size:12.5px">' + esc(x.kind) + (x.cand ? '<div class="muted">' + esc(x.cand) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty" style="padding:14px 0 4px">まだありません</div>') + '</div>';
+  }
   return h;
 }
+function owlqText(){ return '案内役が答えを絞れなかった質問（' + FB.owlq.length + '件）\n' + FB.owlq.map(function(x){ return '・[' + x.screen + '] ' + x.q + ' → ' + x.kind + (x.cand ? '（' + x.cand + '）' : ''); }).join('\n'); }
 function feedbackForm(){
   var opts = function(list, sel){ return list.map(function(v){ return '<option' + (v===sel?' selected':'') + '>' + esc(v) + '</option>'; }).join(''); };
   var screens = ['会議','名簿','会議種別','案内・メール','出席確認名簿','懇親会場','受付・集金','予算','出席状況','当日受付ページ','回答ページ','閲覧ページ','その他'];
@@ -2434,6 +2452,10 @@ function feedbackReply(x){
 }
 function bindFeedback(){
   var a = document.getElementById('fbAdd'); if(a) a.onclick = function(){ if(!FB) return toast('読み込み中です'); feedbackForm(); };
+  var oc = document.getElementById('oqCopy'); if(oc) oc.onclick = function(){ var txt = owlqText(), fb = function(){ var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast('コピーしました'); } catch(x){ toast('コピーできませんでした'); } document.body.removeChild(t); };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ toast('コピーしました'); }, fb); else fb(); };
+  var ox = document.getElementById('oqClear'); if(ox) ox.onclick = function(){ confirmBox('たまった質問を消しますか？', 'ここの一覧が空になります。\n消すと戻せません。先に「まとめてコピー」で渡し終えているか確かめてください。', function(){ busy(true);
+    api().withSuccessHandler(function(r){ busy(false); FB = r; rerender('feedback', viewFeedback); toast('消しました'); }).withFailureHandler(function(e){ busy(false); toast('エラー：' + e.message); }).adminOwlMissClear(TOKEN); }, true); };
   var d = document.getElementById('fbDone'); if(d) d.onchange = function(){ FB_SHOW_DONE = d.checked; rerender('feedback', viewFeedback); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-fbed]'), function(b){ b.onclick = function(){ feedbackReply(FB.items.filter(function(x){ return x._row == b.dataset.fbed; })[0]); }; });
 }
@@ -2803,6 +2825,7 @@ function bind(){
       bx.style.outline = '3px solid #7aa7ff'; bx.style.outlineOffset = '4px'; setTimeout(function(){ bx.style.outline = ''; }, 2500);
       bx.scrollIntoView({ behavior: 'smooth', block: 'start' });
       var first = Array.prototype.filter.call(bx.querySelectorAll('[data-ev^="n"]'), function(e){ return !e.value && e.offsetParent; })[0]; if(first) try { first.focus({ preventScroll: true }); } catch(z){} }, 450); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mdup]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); pollUncountThenCopy(x.dataset.mdup, x.dataset.mid || ''); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-mtoev]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); var q = ((POLLS && POLLS.polls) || []).filter(function(z){ return z.id === x.dataset.mtoev; })[0]; if(q) pollToEvForm(q, x.dataset.mid); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-evfix-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); openEvFix(x.dataset.evfixM); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-del-m]'), function(x){ x.onclick = function(ev){ ev.stopPropagation(); delMeeting(x.dataset.delM); }; });
@@ -3111,6 +3134,14 @@ function owlGoTopic(id){ var x = owlT(id); if(!x) return; if(!owlCan(x.tab)) ret
 /* あるページでできることの一覧 */
 function owlTabList(tab, arrived){ owlWalkStop(); var ls = owlKb().filter(function(x){ return x.tab === tab; }); owlFace('smile'); owlShow(OWL_BACK + (arrived ? '<div class="owlok">' + esc(OVf('opened', OWL_TABS[tab])) + '</div>' : '') + '<div class="owlq">このページでできること</div>' + (ls.length ? ls.map(function(x){ return owlBtnTopic(x); }).join('') : '<div class="muted">一覧を見るページです</div>')); }
 /* 言葉で聞かれたとき：かならず何かに進める（ぴったり → 候補 → ページ → ガイド → 場面から選ぶ＋マスターに送る） */
+/* 答えを1つに絞れなかった質問を、裏でためる（誰が聞いたかは送らない）。案内役を育てる材料 */
+var OWL_MISSED = {};
+function owlMiss(q, kind, list){
+  try {
+    q = String(q || '').trim(); if(q.length < 2 || OWL_MISSED[q]) return; OWL_MISSED[q] = 1;
+    api().withSuccessHandler(function(){}).withFailureHandler(function(){}).adminOwlMiss(TOKEN, { q: q, screen: OWL_TABS[TAB] || '', kind: kind, cand: (list || []).slice(0, 3).map(function(r){ return r.x ? r.x.t : (r.a || ''); }).join(' ／ ') });
+  } catch(e){}
+}
 function owlAnswer(q){
   var list = owlFind(q), qt = owlTabFromQuery(q);
   if(list.length && list[0].sc >= 8 && list[0].kw && (list.length === 1 || list[0].sc >= list[1].sc * 1.35)){   // 探す言葉に当たったときだけ、すぐ手順を始める（たまたま似た文字があるだけなら候補を出す）
@@ -3121,17 +3152,17 @@ function owlAnswer(q){
   }
   if(list.length && list[0].sc < 7 && !list[0].kw){
     // 自信がないとき：近そうな候補＋場面の一覧＋マスターに送る、を全部出す（行き止まりにしない）
-    owlFace('hi'); var kb0 = owlKb();
+    owlMiss(q, '近い答えがなかった', list); owlFace('hi'); var kb0 = owlKb();
     return owlShow(OWL_BACK + '<div class="owlq">近そうなものと、場面の一覧を出します</div><div class="owlsub" style="margin-top:2px">近そうなもの</div>' + list.slice(0, 3).map(function(r){ return owlBtnTopic(r.x); }).join('') +
       '<div class="owlsub">場面から選ぶ</div>' + OWL_CATS.map(function(c){ var l2 = kb0.filter(function(x){ return x.c === c[0]; }); if(!l2.length) return ''; return '<details class="owlcat"><summary><b>' + c[1] + '</b><small>' + c[2] + '</small></summary>' + l2.map(function(x){ return owlBtnTopic(x); }).join('') + '</details>'; }).join('') +
       '<div class="owlhint" style="margin-top:10px">この仕組みにまだない使い方かもしれません。' + ((D.isAdmin || D.isStaff) ? '下の「この質問をマスターに送る」を押すと、マスターに届いて返事が来ます' : '委員長・事務局に伝えてください') + '</div>' + owlSendBox(q));
   }
-  if(list.length){ owlFace('smile'); return owlShow(OWL_BACK + '<div class="owlq">' + esc(OV('near')) + '</div>' + list.slice(0, 6).map(function(r){ return owlBtnTopic(r.x); }).join('') + (qt ? '<div class="owlsub">ページを直接開く</div><button type="button" class="btn owlgo" data-owlgo="' + qt + '">「' + esc(OWL_TABS[qt]) + '」のページを開く →</button>' : '') + owlSendBox(q)); }
+  if(list.length){ owlMiss(q, '候補をいくつか出した', list); owlFace('smile'); return owlShow(OWL_BACK + '<div class="owlq">' + esc(OV('near')) + '</div>' + list.slice(0, 6).map(function(r){ return owlBtnTopic(r.x); }).join('') + (qt ? '<div class="owlsub">ページを直接開く</div><button type="button" class="btn owlgo" data-owlgo="' + qt + '">「' + esc(OWL_TABS[qt]) + '」のページを開く →</button>' : '') + owlSendBox(q)); }
   if(qt){ owlFace('smile'); var ls = owlKb().filter(function(x){ return x.tab === qt; }); return owlShow(OWL_BACK + '<div class="owlq">' + esc(OVf('isPage', OWL_TABS[qt])) + '</div><button type="button" class="btn p owlgo" data-owlgo="' + qt + '">「' + esc(OWL_TABS[qt]) + '」のページを開く →</button>' + (ls.length ? '<div class="owlsub">このページでできること</div>' + ls.map(function(x){ return owlBtnTopic(x); }).join('') : '') + owlSendBox(q)); }
   var hits = owlGuideHits(q);
-  if(hits.length){ owlFace('smile'); return owlShow(OWL_BACK + '<div class="owlq">ガイドの中で近い説明です</div>' + hits.map(function(r){ var t = owlTabOf((r.b || '') + (r.a || '')); return '<div class="owlhit"><b>' + esc(r.a) + '</b><div>' + esc(r.b || '') + '</div>' + (r.c ? '<div class="muted" style="font-size:12px;margin-top:3px">' + esc(r.c) + '</div>' : '') + (t ? '<button type="button" class="btn owlgo" data-owlgo="' + t + '">「' + esc(OWL_TABS[t]) + '」のページを開く →</button>' : '') + '</div>'; }).join('') + owlSendBox(q)); }
+  if(hits.length){ owlMiss(q, 'ガイドの説明を出した', hits); owlFace('smile'); return owlShow(OWL_BACK + '<div class="owlq">ガイドの中で近い説明です</div>' + hits.map(function(r){ var t = owlTabOf((r.b || '') + (r.a || '')); return '<div class="owlhit"><b>' + esc(r.a) + '</b><div>' + esc(r.b || '') + '</div>' + (r.c ? '<div class="muted" style="font-size:12px;margin-top:3px">' + esc(r.c) + '</div>' : '') + (t ? '<button type="button" class="btn owlgo" data-owlgo="' + t + '">「' + esc(OWL_TABS[t]) + '」のページを開く →</button>' : '') + '</div>'; }).join('') + owlSendBox(q)); }
   // 言葉が拾えなかったとき：行き止まりにしない。場面から選んでもらい、同時にマスターへ送れるようにする
-  owlFace('hi');
+  owlMiss(q, '答えが見つからなかった', []); owlFace('hi');
   var kb = owlKb();
   owlShow(OWL_BACK + '<div class="owlq">' + esc(OV('scene')) + '</div><div class="muted" style="font-size:12.5px;margin-bottom:6px">近いものを押すと、やり方とページをご案内します</div>' +
     OWL_CATS.map(function(c){ var ls2 = kb.filter(function(x){ return x.c === c[0]; }); if(!ls2.length) return ''; return '<details class="owlcat"' + (c[0] === 'help' ? ' open' : '') + '><summary><b>' + c[1] + '</b><small>' + c[2] + '</small></summary>' + ls2.map(function(x){ return owlBtnTopic(x); }).join('') + '</details>'; }).join('') + owlSendBox(q));

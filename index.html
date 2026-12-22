@@ -424,7 +424,7 @@ window.google = { script: { run: (function(){
 function fitEn(){ var e = document.querySelector('.hero .en'); if(!e) return; e.style.fontSize = ''; var fs = parseFloat(getComputedStyle(e).fontSize) || 44; var n = 0; while(e.scrollWidth > e.clientWidth + 1 && fs > 22 && n++ < 30){ fs -= 2; e.style.fontSize = fs + 'px'; } }
 try { if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitEn(); }); } catch(e){}
 window.addEventListener('resize', function(){ fitEn(); });
-var PAGE_VERSION = '2026-12-22-34';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-38';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var ORG = {}, INIT = null;
 // 最初の表示に必要なものを1回で取ってから、ページ本体を動かす。
 // 2回目からは、前に開いたときの内容をすぐ出して（待ち時間なし）、裏で最新を取りに行く。変わっていたら入れ替える
@@ -565,7 +565,9 @@ function backToAnswer(show){
     if(m.classList.contains('on')) return close();
     // いま画面にある場所だけ並べる（会議によって懇親会や日程調整がないことがある）
     // 行き先：ページ内の場所（[id, 名前, ひとこと, 回答パネルを開くか]）と、外に開くリンク（アジェンダ・ZOOM。その会議に入っているときだけ）
-    var items = [['s-answer', '出欠を回答する', 'はじめての回答。名前を選んで送信', true], ['s-answer', '出欠を変更する', 'もう一度送信すると上書きされます', true], ['s-status', 'みんなの出欠を見る', '', false], ['s-venue', '日時・会場を見る', '', false], ['s-events', '行事（昼食会など）の出欠を見る', '', false], ['s-party', '懇親会を見る', '', false], ['s-sched', '今後の予定を見る', '', false], ['s-docs', 'これまでの資料を見る', '終わった会議のアジェンダ・議事録など', false], ['s-poll', '日程調整を見る', '', false]]
+    var owlMe = ''; try { owlMe = localStorage.getItem('att_me') || ''; } catch(e){}
+    var owlMore = owlMe && (LIST || []).some(function(x){ return (x.more || []).indexOf(owlMe) >= 0; });   // あとから項目が足されて、まだ答えていない分がある人
+    var items = (owlMore ? [['s-answer', '「追加あり」の分を答える', 'あとから項目が足されました。前の答えは入ったままです。足された分だけ選んで送信します', true]] : []).concat([['s-answer', '出欠を回答する', 'はじめての回答。名前を選んで送信', true], ['s-answer', '出欠を変更する', 'もう一度送信すると上書きされます', true], ['s-status', 'みんなの出欠を見る', '', false], ['s-venue', '日時・会場を見る', '', false], ['s-events', (document.querySelector('#s-events table') ? '項目ごとの出欠（行事・懇親会）を見る' : '行事（昼食会など）の出欠を見る'), (document.querySelector('#s-events table') ? '名前を押すと、その人の予定が上に出ます' : ''), false], ['s-party', '懇親会を見る', '', false], ['s-sched', '今後の予定を見る', '', false], ['s-docs', 'これまでの資料を見る', '終わった会議のアジェンダ・議事録など', false], ['s-poll', '日程調整を見る', '', false]])
       .filter(function(x){ return document.getElementById(x[0]); });
     var ag = document.querySelector('#s-venue a.ag'), zm = document.querySelector('#s-venue a.online:not(.agenda)'), dcs = document.querySelectorAll('#s-venue a.doc');
     var links = []; if(ag) links.push(['アジェンダを見る', '会議の資料が別のページで開きます', ag.href]); Array.prototype.forEach.call(dcs, function(d){ links.push(['資料：' + d.textContent, '別のページで開きます', d.href]); }); if(zm) links.push(['ZOOMで参加する', 'オンライン参加の方はこちら', zm.href]);
