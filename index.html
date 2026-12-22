@@ -424,7 +424,7 @@ window.google = { script: { run: (function(){
 function fitEn(){ var e = document.querySelector('.hero .en'); if(!e) return; e.style.fontSize = ''; var fs = parseFloat(getComputedStyle(e).fontSize) || 44; var n = 0; while(e.scrollWidth > e.clientWidth + 1 && fs > 22 && n++ < 30){ fs -= 2; e.style.fontSize = fs + 'px'; } }
 try { if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitEn(); }); } catch(e){}
 window.addEventListener('resize', function(){ fitEn(); });
-var PAGE_VERSION = '2026-12-22-10';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-29';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var ORG = {}, INIT = null;
 // 最初の表示に必要なものを1回で取ってから、ページ本体を動かす。
 // 2回目からは、前に開いたときの内容をすぐ出して（待ち時間なし）、裏で最新を取りに行く。変わっていたら入れ替える
@@ -645,7 +645,9 @@ function load(id, after){
   }).loadView(id);
 }
 
+var EV_MINE;   // （ここで null を入れない：先に描いた分を消してしまうため）項目ごとの出欠：選んだ人の予定を描く関数（その会議の分）
 function render(d, id){
+  EV_MINE = null;
   CUR_ID = id;
   document.getElementById('app').classList.remove('pollview');
   var base = String(ORG.cal || '').split('?')[0];
@@ -705,7 +707,7 @@ function render(d, id){
     var title = '出欠を回答する' + (acc.length > 1 ? '（受付中 ' + acc.length + '件）' : '');
     var mlist = '';
     if(listM.length > 1){
-      mlist = '<div class="mlist">' + listM.map(function(x){ var dm = x.date.split('-'), dt = new Date(x.date + 'T00:00:00'); var st = !me ? '' : (x.answered || []).indexOf(me) >= 0 ? '<span class="st ok">回答済</span>' : '<span class="st ng">未回答</span>'; return '<div class="mrow' + (x.id === target ? ' on' : '') + '" data-ans="' + esc(x.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.time ? '　' + esc(x.time) + '～' : '') + (x.gather ? '<span style="color:#b45309">（' + esc(x.gather.time) + (x.gather.word === '受付' ? '受付開始' : '集合') + '）</span>' : '') + (x.place ? '　📍 ' + esc(x.place) : '') + (x.deadline ? '　締切 ' + esc(fmtJ(x.deadline)) : '') + (x.accepting ? '' : '　<span class="late">締切後・変更可</span>') + '</small></div>' + st + '</div>'; }).join('') + '</div>' +
+      mlist = '<div class="mlist">' + listM.map(function(x){ var dm = x.date.split('-'), dt = new Date(x.date + 'T00:00:00'); var st = !me ? '' : (x.more || []).indexOf(me) >= 0 ? '<span class="st ng">追加あり</span>' : (x.answered || []).indexOf(me) >= 0 ? '<span class="st ok">回答済</span>' : '<span class="st ng">未回答</span>'; return '<div class="mrow' + (x.id === target ? ' on' : '') + '" data-ans="' + esc(x.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.time ? '　' + esc(x.time) + '～' : '') + (x.gather ? '<span style="color:#b45309">（' + esc(x.gather.time) + (x.gather.word === '受付' ? '受付開始' : '集合') + '）</span>' : '') + (x.place ? '　📍 ' + esc(x.place) : '') + (x.deadline ? '　締切 ' + esc(fmtJ(x.deadline)) : '') + (x.accepting ? '' : '　<span class="late">締切後・変更可</span>') + '</small></div>' + st + '</div>'; }).join('') + '</div>' +
         '<div class="who">' + (me ? '「' + esc(me) + '」として回答済／未回答を表示<button type="button" id="meClear">別の人</button>' : '一度回答すると、次からあなたの回答済／未回答が出ます') + '</div>';
     }
     var curAcc = accepting || acc.some(function(x){ return x.id === id; });
@@ -779,6 +781,38 @@ function render(d, id){
        '</dl></section>';
 
   // 会議に付く行事（昼食会など）：対象の人の出欠を、行事ごとにまとめて出す
+  // 行事が2つ以上ある会議：人×項目の表（全体）と、選んだ人の予定（縦並び）。スマホでは名前の列を固定して、表だけ横に動かす
+  if((m.events || []).length >= 2 && ORG.kind === '委員会'){   // ブロックは今までどおりの表示。委員会だけ、人×項目の表にする
+    var tMin = function(t){ var x = String(t || '').replace(/[：]/g, ':').match(/(\d{1,2}):(\d{2})/); return x ? (+x[1]) * 60 + (+x[2]) : 9999; };
+    var evCols = m.events.slice().sort(function(a, b){ return tMin(a.time) - tMin(b.time); }).map(function(e){ return { k: 'ev', name: e.name, time: e.time || '', fee: e.fee || 0, e: e }; });
+    var mainCol = { k: 'main', name: ((LIST.filter(function(x){ return x.id === id; })[0] || {}).type || '会議'), time: m.time ? m.time + '〜' : '', fee: 0 }, cols = [];
+    var placed = false; evCols.forEach(function(c){ if(!placed && tMin(c.time) > tMin(m.time)){ cols.push(mainCol); placed = true; } cols.push(c); }); if(!placed) cols.push(mainCol);
+    if(hasParty) cols.push({ k: 'party', name: m.partyName || '懇親会', time: m.partyTime || '', fee: 0 });
+    var MKC = { '○': 'var(--ok)', '△': '#b8860b', '×': 'var(--absent)', '遅': 'var(--ok)', 'Z': 'var(--blue)', '公': 'var(--ok)' };
+    var markOf = function(c, p){
+      if(c.k === 'main'){ var a = p.attend || ''; return a === '出席' || a === '代理出席' ? '○' : a === '遅参' ? '遅' : a === '出席（ZOOM）' ? 'Z' : a === '公職' ? '公' : a === '欠席' ? '×' : a === '未定' ? '△' : ''; }
+      if(c.k === 'party'){ var q = p.party || ''; return q === '出席' || q === '代理出席' ? '○' : q === '遅参' ? '遅' : q === '欠席' ? '×' : q === '未定' ? '△' : ''; }
+      var e = c.e; if((e.who || []).length && e.who.indexOf(p.name) < 0) return '－';
+      return (e.yes || []).indexOf(p.name) >= 0 ? '○' : (e.maybe || []).indexOf(p.name) >= 0 ? '△' : (e.no || []).indexOf(p.name) >= 0 ? '×' : '';
+    };
+    var MK_SVG = function(mk, sz){ var s = sz || 20, a = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto" aria-hidden="true">';
+      return mk === '○' ? a + '<circle cx="10" cy="10" r="6.8"/></svg>' : mk === '△' ? a + '<path d="M10 3.6 17 16H3z"/></svg>' : mk === '×' ? a + '<path d="M4.6 4.6l10.8 10.8M15.4 4.6 4.6 15.4"/></svg>' : mk; };   // ○△× は字ではなく図で描く（字だと大きさがそろわないため）
+    var cellH = function(mk){ return mk ? '<b style="display:block;color:' + (MKC[mk] || '#9aa3af') + ';font-size:15px;line-height:20px">' + MK_SVG(mk, 20) + '</b>' : '<span style="color:#c9ced6">・</span>'; };
+    var cnt = function(c){ var o = 0, d2 = 0; d.people.forEach(function(p){ var k = markOf(c, p); if(k === '○' || k === '遅' || k === 'Z' || k === '公') o++; else if(k === '△') d2++; }); return o + (d2 ? '<small style="display:block;color:#b8860b;font-weight:700;font-size:11.5px;white-space:nowrap">未定 ' + d2 + '</small>' : ''); };
+    var thS = 'padding:8px 6px;border-bottom:2px solid var(--line);font-size:12px;line-height:1.3;min-width:64px;max-width:96px;vertical-align:bottom;background:#f6f8fb', tdS = 'padding:8px 6px;border-bottom:1px solid var(--line);text-align:center;font-size:16px', nmS = 'position:sticky;left:0;background:#fff;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);font-size:13.5px;font-weight:700;white-space:nowrap;z-index:1';
+    var mineHtml = function(nm){ var p = d.people.filter(function(x){ return x.name === nm; })[0]; if(!p) return '<div style="font-size:13px;color:var(--muted)">表の名前を押すと、その人の予定がここに縦に並びます</div>';
+      return '<div style="font-weight:900;font-size:15px;margin-bottom:6px">' + esc(p.name) + ' さんの予定</div>' + cols.map(function(c){ var mk = markOf(c, p); if(mk === '－') return '';
+        return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px dashed var(--line)"><div style="width:34px;text-align:center;font-size:19px">' + cellH(mk) + '</div><div style="flex:1;min-width:0"><b style="display:block;font-size:14.5px">' + esc(c.name) + '</b><small style="font-size:12.5px;color:var(--muted)">' + [c.time ? esc(c.time) : '', c.fee > 0 ? '会費 ¥' + Number(c.fee).toLocaleString('ja-JP') : ''].filter(Boolean).join('　') + (mk ? '' : (c.time || c.fee > 0 ? '　' : '') + '未回答') + '</small></div></div>'; }).join(''); };
+    h += '<section id="s-events" class="dots"><div class="h"><div class="jp">項目ごとの出欠</div><div class="en">TIMETABLE</div></div>' +
+      (m.addNote ? '<div style="border:1.5px solid #f0d9a0;background:#fff8e6;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;line-height:1.6"><b style="color:#b8860b">追加のお知らせ</b><br>' + esc(m.addNote).replace(/\n/g, '<br>') + '</div>' : '') +
+      '<div id="evMine" style="border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;margin-bottom:12px">' + mineHtml(me) + '</div>' +
+      '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border:1.5px solid var(--line);border-radius:12px;background:#fff"><table style="border-collapse:collapse;width:100%"><thead><tr><th style="' + nmS + ';background:#f6f8fb;border-bottom:2px solid var(--line);font-size:12px">名前</th>' +
+        cols.map(function(c){ return '<th style="' + thS + '">' + esc(c.name) + (c.time ? '<small style="display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:2px">' + esc(c.time) + '</small>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        d.people.map(function(p){ return '<tr data-evp="' + esc(p.name) + '" style="cursor:pointer"><td style="' + nmS + '">' + esc(p.name) + '</td>' + cols.map(function(c){ return '<td style="' + tdS + '">' + cellH(markOf(c, p)) + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '<tr><td style="' + nmS + ';background:#f6f8fb;border-bottom:0">出席の人数</td>' + cols.map(function(c){ return '<td style="' + tdS + ';background:#f6f8fb;border-bottom:0;font-weight:900;font-size:15px">' + cnt(c) + '</td>'; }).join('') + '</tr></tbody></table></div>' +
+      '<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">○ 出席　△ 未定　× 欠席　遅 遅参　Z ZOOM　公 公職　・ 未回答　－ 対象外。表は指で横に動かせます。名前を押すと、その人の予定が上に出ます</div></section>';
+    EV_MINE = mineHtml;
+  } else
   if((m.events || []).length){
     h += '<section id="s-events" class="dots"><div class="h"><div class="jp">行 事</div><div class="en">EVENTS</div></div>' + m.events.map(function(e){
       var line = function(label, list, color){ if(!list.length) return ''; var hd = '<b style="color:' + color + '">' + label + ' ' + list.length + '名</b>', nm = list.map(function(n){ return '<span style="white-space:nowrap">' + esc(n) + '</span>'; }).join('、');
@@ -815,7 +849,7 @@ function render(d, id){
   var schedRow = function(x){ var dm = x.date.split('-'); var dt = new Date(x.date + 'T00:00:00');
     if(x.poll){ var pp = x.poll, pst = (me && (pp.answered || []).indexOf(me) >= 0) ? '<span class="tag acc">回答済</span>' : !pp.open ? '<span class="tag">締切</span>' : me ? '<span class="tag" style="background:#fff3dc;color:#b8860b">未回答</span>' : '<span class="tag acc">回答受付中</span>';
       return '<div class="row" data-poll="' + esc(pp.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.project && !schedGrouped ? '　📁 ' + esc(x.project) : '') + '　○△×で回答</small>' + (pp.eventEnd ? '<small class="tp">日程 ' + esc(fmtJ(pp.eventDate)) + ' 〜 ' + esc(fmtJ(pp.eventEnd)) + '</small>' : '') + (pp.deadline ? '<small class="tp">回答締切 ' + esc(fmtJ(pp.deadline)) + '</small>' : '') + '</div>' + pst + '</div>'; }
-    return '<div class="row' + (x.id === id ? ' cur' : '') + '" data-go="' + esc(x.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.project && !schedGrouped ? '　📁 ' + esc(x.project) : '') + (x.time ? '　' + esc(x.time) + '～' : '') + '</small>' + (x.topics && x.topics.length ? '<small class="tp">議題：' + esc(x.topics.slice(0, 3).join('／')) + (x.topics.length > 3 ? ' ほか' + (x.topics.length - 3) + '件' : '') + '</small>' : '') + '</div>' + (x.id === id ? '<span class="tag now">表示中</span>' : x.accepting ? '<span class="tag acc">回答受付中</span>' : '') + '</div>'; };
+    return '<div class="row' + (x.id === id ? ' cur' : '') + '" data-go="' + esc(x.id) + '"><div class="d"><b>' + (+dm[1]) + '/' + (+dm[2]) + '</b><small>' + '日月火水木金土'[dt.getDay()] + '</small></div><div class="t"><b>' + esc(x.name) + '</b><small>' + esc(x.type) + (x.project && !schedGrouped ? '　📁 ' + esc(x.project) : '') + (x.time ? '　' + esc(x.time) + '～' : '') + '</small>' + (x.topics && x.topics.length ? '<small class="tp">議題：' + esc(x.topics.slice(0, 3).join('／')) + (x.topics.length > 3 ? ' ほか' + (x.topics.length - 3) + '件' : '') + '</small>' : '') + '</div>' + (me && (x.more || []).indexOf(me) >= 0 ? '<span class="tag" style="background:#fff3dc;color:#b8860b">追加あり</span>' : x.id === id ? '<span class="tag now">表示中</span>' : x.accepting ? '<span class="tag acc">回答受付中</span>' : '') + '</div>'; };
   if(ups.length || PROJECT){
     h += '<section id="s-sched" class="dots"><div class="h"><div class="jp">今後の予定</div><div class="en">SCHEDULE</div></div>';
     if(PROJECT){
@@ -905,6 +939,7 @@ function render(d, id){
   setTimeout(function(){ var fr = document.getElementById('ansFrame'); if(fr && !fr.src && fr.dataset.src) fr.src = fr.dataset.src; }, 2500);
   var mc = document.getElementById('meClear'); if(mc) mc.onclick = function(){ try { localStorage.removeItem('att_me'); } catch(e){} render(d, id); };
   // 今後の予定 → その会議へ
+  Array.prototype.forEach.call(el.querySelectorAll('[data-evp]'), function(r){ r.onclick = function(){ var bx = document.getElementById('evMine'); if(bx && EV_MINE){ bx.innerHTML = EV_MINE(r.dataset.evp); try { bx.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch(e){} } }; });
   Array.prototype.forEach.call(el.querySelectorAll('#s-sched .row'), function(r){ r.onclick = function(){ if(r.dataset.poll){ loadPoll(r.dataset.poll); return; } if(r.dataset.go !== id){ load(r.dataset.go); window.scrollTo(0, 0); } }; });
   Array.prototype.forEach.call(el.querySelectorAll('#s-poll .row'), function(r){ r.onclick = function(){ loadPoll(r.dataset.poll); }; });
   var pm = document.getElementById('pollMake'); if(pm) pm.onclick = function(){ renderPollForm(null); };
@@ -959,17 +994,17 @@ function renderPoll(d){
   }
   // 集計
   h += '<section id="s-psum"><div class="h"><div class="jp">集 計</div><div class="en">RESULTS</div><span class="c">' + s.answered + '/' + s.total + ' 名 回答</span></div>' +
-    (s.ranked.length ? s.ranked.map(function(r, i){ var pct = s.total ? Math.round(r.o.length / s.total * 100) : 0, pd = s.total ? Math.round(r.d.length / s.total * 100) : 0; var isFixed = (d.fixedList || []).indexOf(r.key) >= 0; return '<div class="pr' + (isFixed ? ' fixed' : i === 0 && r.o.length ? ' top' : '') + '" data-i="' + r.idx + '"><div class="prh"><b>' + esc(r.label) + '</b>' + (isFixed ? '<span class="tag now">' + (d.state === '確定' ? '確定' : '採用') + '</span>' : i === 0 && r.o.length && !r.free ? '<span class="tag acc">最有力</span>' : '') + '<span class="prn"><em class="o">○' + r.o.length + '</em><em class="d">△' + r.d.length + '</em><em class="x">×' + r.x.length + '</em></span></div><div class="pbar"><span class="o" style="width:' + pct + '%"></span><span class="d" style="width:' + pd + '%"></span></div><div class="prw">' + (r.x.length ? '<span><em>×</em>' + r.x.map(function(n){ return nm(n, r); }).join('、') + '</span>' : '') + (r.d.length ? '<span><em>△</em>' + r.d.map(function(n){ return nm(n, r); }).join('、') + '</span>' : '') + (r.o.some(function(n){ return r.notes && r.notes[n]; }) ? '<span><em>○</em>' + r.o.filter(function(n){ return r.notes[n]; }).map(function(n){ return nm(n, r); }).join('、') + '</span>' : '') + (r.none.length ? '<span class="muted"><em>未回答</em>' + r.none.length + '名</span>' : '') + '</div></div>'; }).join('') : '<div class="empty">候補がありません</div>') +
+    (s.ranked.length ? s.ranked.map(function(r, i){ var pct = s.total ? Math.round(r.o.length / s.total * 100) : 0, pd = s.total ? Math.round(r.d.length / s.total * 100) : 0; var isFixed = (d.fixedList || []).indexOf(r.key) >= 0; return '<div class="pr' + (isFixed ? ' fixed' : i === 0 && r.o.length && !r.free ? ' top' : '') + '" data-i="' + r.idx + '"><div class="prh"><b>' + esc(r.label) + '</b>' + (isFixed ? '<span class="tag now">' + (d.state === '確定' ? '確定' : '採用') + '</span>' : i === 0 && r.o.length && !r.free ? '<span class="tag acc">最有力</span>' : '') + '<span class="prn"><em class="o">○' + r.o.length + '</em><em class="d">△' + r.d.length + '</em><em class="x">×' + r.x.length + '</em></span></div><div class="pbar"><span class="o" style="width:' + pct + '%"></span><span class="d" style="width:' + pd + '%"></span></div><div class="prw">' + (r.x.length ? '<span><em>×</em>' + r.x.map(function(n){ return nm(n, r); }).join('、') + '</span>' : '') + (r.d.length ? '<span><em>△</em>' + r.d.map(function(n){ return nm(n, r); }).join('、') + '</span>' : '') + (r.o.some(function(n){ return r.notes && r.notes[n]; }) ? '<span><em>○</em>' + r.o.filter(function(n){ return r.notes[n]; }).map(function(n){ return nm(n, r); }).join('、') + '</span>' : '') + (r.none.length ? '<span class="muted"><em>未回答</em>' + r.none.length + '名</span>' : '') + '</div></div>'; }).join('') : '<div class="empty">候補がありません</div>') +
     (s.comments.length ? '<div class="pcm"><b>コメント</b>' + s.comments.map(function(c){ return '<div>' + esc(c.name) + '：' + esc(c.comment) + '</div>'; }).join('') + '</div>' : '') +
-    '<div class="updated">○が多い順。同数なら△が多い順</div></section>';
+    ((d.cands && d.cands[0] && d.cands[0].free) ? '' : '<div class="updated">○が多い順。同数なら△が多い順</div>') + '</section>';
   // 主催者だけの操作（設定「日程調整」＝メンバー のとき）：編集・締切／再開・確定・取消
   var isOwner = d.memberEdit && me && me === d.owner;
   if(isOwner){
     h += '<section id="s-pown"><div class="h"><div class="jp">主催者の操作</div><div class="en">ORGANIZER</div></div><div class="pownnote">あなた（' + esc(me) + '）が作った日程調整です。</div><div class="pownbtns">' +
-      (d.state !== '確定' && d.state !== '取消' ? '<button type="button" data-own="edit">内容を編集</button>' : '') +
+      (d.state !== '確定' && d.state !== '取消' && !(d.cands || []).some(function(c){ return c.free; }) ? '<button type="button" data-own="edit">内容を編集</button>' : '') +   // 項目ごとの出欠は、ここでは直せない（管理ページで直す）
       (d.state === '受付中' ? '<button type="button" data-own="締切">締め切る</button>' : '') +
       (d.state === '締切' || d.state === '確定' ? '<button type="button" data-own="受付中">受付中に戻す</button>' : '') +
-      (d.state !== '確定' && d.state !== '取消' ? '<button type="button" data-own="fix" class="pri">日を選ぶ（採用）</button>' : '') +
+      (d.state !== '確定' && d.state !== '取消' && !(d.cands && d.cands[0] && d.cands[0].free) ? '<button type="button" data-own="fix" class="pri">日を選ぶ（採用）</button>' : '') +
       (d.state !== '確定' && d.state !== '取消' && d.fixedList && d.fixedList.length ? '<button type="button" data-own="確定" class="pri">採用した日で確定する（' + d.fixedList.length + '日）</button>' : '') +
       (d.state !== '取消' ? '<button type="button" data-own="取消" class="dng">取り消す</button>' : '') + '</div>' +
       '<div id="pownFix" class="pownfix"></div></section>';
