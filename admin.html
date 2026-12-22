@@ -76,7 +76,12 @@
   .modal{background:#fff;border-radius:14px;width:100%;max-width:760px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
   .modal .mh{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
   .modal .mh h3{margin:0;font-size:17px;flex:1}
-  .modal .mb{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+  .modal .mb{padding:16px 20px;display:grid;grid-template-columns:1fr;gap:14px 16px}   /* 登録画面は1項目1行 */
+  .modal .f label{font-size:14px;color:var(--ink)}
+  .modal .f input,.modal .f select,.modal .f textarea{font-size:16px;padding:10px 12px}
+  .modal .f .hint{font-size:12.5px;line-height:1.55}
+  .modal .f .chk{font-size:15px;gap:6px 18px}
+  .modal .f .chk label{font-weight:400}
   .modal .mf{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
   .f{display:flex;flex-direction:column;gap:4px}
   /* 会議の登録画面：まとまりごとに色分け・文字を大きく */
@@ -94,7 +99,7 @@
   .mform details.fs > summary::-webkit-details-marker{display:none}
   .mform details.fs > summary:before{content:"▸";font-weight:900}.mform details.fs[open] > summary:before{content:"▾"}
   .mform details.fs[open] > summary{margin-bottom:10px}
-  .mform .fg{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+  .mform .fg{display:grid;grid-template-columns:1fr;gap:14px}
   .mform .f label{font-size:14px;color:var(--ink);font-weight:700}
   .mform .f input,.mform .f select,.mform .f textarea{font-size:16px;padding:10px 12px;background:#fff}
   .mform .f .hint{font-size:12.5px;line-height:1.55}
@@ -376,7 +381,7 @@ document.addEventListener('error', function(e){ var t = e.target; if(t && t.tagN
 function __preImg(o){ try { Object.keys(o || {}).forEach(function(k){ var u = o[k]; if(typeof u === 'string' && u.indexOf('http') === 0){ var i = new Image(); i.src = u; } }); } catch(e){} }   // ポーズを切り替えたとき待たずに出るよう、先に読んでおく
 </script>
 <script>
-var PAGE_VERSION = '2026-12-15-1';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-4';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var D = null, TAB = 'meetings';
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(function(){t.classList.remove('on')},1800); }
@@ -1106,26 +1111,38 @@ function viewMembers(){
   });
   return h + '</tbody></table></div>';
 }
+/* 登録画面の色分け：fSec で始めて F_END で閉じる（色は s1〜s8。会議の登録と同じ） */
+function fSec(c, title, note){ return '<section class="fs ' + c + '"><h4>' + title + (note ? '<small>' + note + '</small>' : '') + '</h4><div class="fg">'; }
+function fFold(c, title, note, open){ return '<details class="fs ' + c + '"' + (open ? ' open' : '') + '><summary><b>' + title + '</b>' + (note ? '<small>' + note + '</small>' : '') + '</summary><div class="fg">'; }
+var F_END = '</div></section>', F_FEND = '</div></details>', F_LEGEND = '<div class="flegend"><span class="rq">必須</span> は入れないと保存できません。<span class="rc">入力推奨</span> は、あとからでも入れられます。</div>';
 function memberForm(p){
   p = p || {};
   var f = function(label, key, extra){ return '<div class="f' + (extra&&extra.wide?' wide':'') + '"><label>' + label + '</label><input id="p_' + key + '" value="' + esc(p[key]||'') + '"' + (extra&&extra.ph?' placeholder="'+esc(extra.ph)+'"':'') + '>' + (extra&&extra.hint?'<div class="hint">'+extra.hint+'</div>':'') + '</div>'; };
   var chk = D.types.map(function(t){ return '<label><input type="checkbox" data-type="' + esc(t.name) + '"' + (String(p[t.name]||'').trim()?' checked':'') + '> ' + esc(t.name) + '</label>'; }).join('');
   return '<div class="mh"><h3>' + (p._row ? '名簿を編集' : '人を追加') + '</h3><button class="btn s" id="mClose">閉じる</button></div>' +
     '<div class="err" id="mErr"></div>' +
-    '<div class="mb">' +
-    f('氏名（姓 名：半角スペース）', '氏名', {ph:'例：山田 太郎', hint: p._row ? '表記を変えると過去回答と結びつかなくなる' : ''}) + f('ふりがな', 'ふりがな', {ph:'例：やまだ たろう'}) +
-    f('区分（グループ分け）', '区分', {ph: (D.settings['組織区分']==='委員会' ? '委員長 / 副委員長 / 幹事 / 委員' : 'ブロック役員 / LOM理事長 / LOM専務'), hint:'受付・回答ページの見出しになる'}) + f('所属（LOM）', '所属LOM', {ph:'例：〇〇JC'}) +
+    '<div class="mb mform">' + F_LEGEND +
+    fSec('s1', '① 名前', '') +
+    f('氏名（姓 名：半角スペース） <span class="rq">必須</span>', '氏名', {ph:'例：山田 太郎', hint: p._row ? '表記を変えると過去回答と結びつかなくなる' : '姓と名の間は半角スペース'}) + f('ふりがな <span class="rc">入力推奨</span>', 'ふりがな', {ph:'例：やまだ たろう', hint:'出席確認の名簿（読み上げ）に出ます'}) +
+    F_END + fSec('s2', '② 所属・役職', '名簿や読み上げでの並びと呼び方') +
+    f('区分（グループ分け） <span class="rc">入力推奨</span>', '区分', {ph: (D.settings['組織区分']==='委員会' ? '委員長 / 副委員長 / 幹事 / 委員' : 'ブロック役員 / LOM理事長 / LOM専務'), hint:'受付・回答ページの見出しになる'}) + f('所属（LOM）', '所属LOM', {ph:'例：〇〇JC'}) +
     f('役職', '役職', {ph:'例：会員拡大委員長／幹事'}) +
     f('読み上げ役職（任意）', '読み上げ役職', {ph:'例：会員拡大委員会 委員長', hint:'出席確認の読み上げだけこちらを使う。空欄＝役職と同じ'}) +
-    (D.isAdmin ? f('メール', 'メール', {ph:'ログインに使うGoogleアカウント。複数ならカンマ区切り', hint:'複数アドレス可（例：a@gmail.com, b@company.jp）。案内メールは先頭に送る'}) : '<div class="f"><label>メール</label><div class="muted" style="padding:9px 0;font-size:13px">' + (p._hasMail ? '登録済（管理者だけが見られます）' : '未登録') + '</div></div>') + f('表示順', '表示順', {ph:'役員1〜99、各LOM 101〜'}) +
-    '<div class="f wide"><label>対象にする会議</label><div class="chk">' + chk + '</div></div>' +
+    f('表示順', '表示順', {ph:'役員1〜99、各LOM 101〜', hint:'小さい数字の人から上に並びます'}) +
+    F_END + fSec('s3', '③ 対象にする会議', 'チェックした会議の出欠に名前が出ます') +
+    '<div class="f wide"><label>対象にする会議 <span class="rc">入力推奨</span></label><div class="chk">' + chk + '</div></div>' +
+    '<div class="f"><label>議決権</label><select id="p_議決権"><option value="">なし</option><option value="○"' + (String(p['議決権']||'').trim()?' selected':'') + '>あり</option></select></div>' +
+    F_END + fSec('s5', '④ 連絡先・権限', '') +
+    (D.isAdmin ? f('メール', 'メール', {ph:'ログインに使うGoogleアカウント。複数ならカンマ区切り', hint:'複数アドレス可（例：a@gmail.com, b@company.jp）。案内メールは先頭に送る'}) : '<div class="f"><label>メール</label><div class="muted" style="padding:9px 0;font-size:13px">' + (p._hasMail ? '登録済（管理者だけが見られます）' : '未登録') + '</div></div>') +
+    (D.isAdmin ? '<div class="f"><label>権限（管理ページ）</label><select id="p_権限"><option value="">なし（回答・閲覧のみ）</option><option value="管理者"' + (p['権限']==='管理者'?' selected':'') + '>管理者</option><option value="スタッフ"' + (p['権限']==='スタッフ'?' selected':'') + '>スタッフ</option><option value="閲覧者"' + (p['権限']==='閲覧者'?' selected':'') + '>閲覧者</option></select><div class="hint">管理者：全部／スタッフ：受付・集金・予算・名簿作成／閲覧者：管理ページを見るだけ</div></div>' : '') +
+    F_END + fFold('s7', '⑤ 出席率の扱い', 'ふだんは開かなくてOK（途中入会・お試しの人だけ）', !!(p['会員区分'] || p['入会日'] || p['お試し開始日'] || p['お試し終了日'])) +
     '<div class="f"><label>会員区分（出席率の扱い）</label><select id="p_会員区分"><option value="">指定なし（全部カウント）</option><option value="正会員"' + (p['会員区分']==='正会員'?' selected':'') + '>正会員</option><option value="お試し"' + (p['会員区分']==='お試し'?' selected':'') + '>お試し（別枠で集計）</option></select></div>' +
     '<div class="f"><label>入会日</label><input id="p_入会日" type="date" value="' + esc(p['入会日']||'') + '"><div class="hint">この日より前の会議は出席率の分母に入らない</div></div>' +
     '<div class="f"><label>お試し開始日</label><input id="p_お試し開始日" type="date" value="' + esc(p['お試し開始日']||'') + '"></div>' +
     '<div class="f"><label>お試し終了日</label><input id="p_お試し終了日" type="date" value="' + esc(p['お試し終了日']||'') + '"><div class="hint">空欄なら開始日＋' + esc(D.settings['お試し期間（月）']||'3') + 'か月（設定タブで変更可）</div></div>' +
-    '<div class="f"><label>議決権</label><select id="p_議決権"><option value="">なし</option><option value="○"' + (String(p['議決権']||'').trim()?' selected':'') + '>あり</option></select></div>' +
-    (D.isAdmin ? '<div class="f"><label>権限（管理ページ）</label><select id="p_権限"><option value="">なし（回答・閲覧のみ）</option><option value="管理者"' + (p['権限']==='管理者'?' selected':'') + '>管理者</option><option value="スタッフ"' + (p['権限']==='スタッフ'?' selected':'') + '>スタッフ</option><option value="閲覧者"' + (p['権限']==='閲覧者'?' selected':'') + '>閲覧者</option></select><div class="hint">管理者：全部／スタッフ：受付・集金・予算・名簿作成／閲覧者：管理ページを見るだけ</div></div>' : '') +
-    f('備考', '備考', {wide:true}) +
+    F_FEND + fSec('s6', '⑥ メモ', '事務局だけのメモ（メンバーには見えません）') +
+    f('備考', '備考', {wide:true, ph:'例：2026/12/21 桑田→三木（専務交代）'}) +
+    F_END +
     '</div>' +
     '<div class="mf">' + (p._row ? '<button class="btn" id="pExclude">対象から外す</button>' + (D.isAdmin ? '<button class="btn d" id="pDelete">完全に削除</button>' : '') + '<span style="flex:1"></span>' : '') + '<button class="btn" id="mCancel">キャンセル</button><button class="btn p" id="mSave">保存</button></div>';
 }
@@ -1864,7 +1881,7 @@ function viewPolls(){
     h += '<div class="card" style="padding:14px 16px;margin-bottom:10px' + (st === '取消' ? ';opacity:.6' : '') + '">' +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:16px;font-weight:900">' + esc(p.title) + '</span>' + tag + '<span class="tag" style="background:#eef1f5;color:#444">' + esc(p.kind || '会議') + '</span>' + (p.project ? '<span class="tag" style="background:#f3e8ff;color:#6b21a8">📁 ' + esc(p.project) + '</span>' : '') + (p.type ? '<span class="tag b">対象：' + esc(p.type) + '</span>' : '') + '<span class="muted" style="font-size:12px">ID: ' + esc(p.id) + '</span></div>' +
       '<div class="muted" style="font-size:12px;margin-top:4px">主催：<b style="color:var(--ink)">' + esc(p.owner || p.by || '—') + '</b>' + (p.created ? '　作成 ' + esc(fmtD(p.created)) : '') + '</div>' +
-      '<div style="font-size:13px;color:var(--sub);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap"><span>📅 候補 ' + p.cands.length + '件' + (p.cands.length ? '（' + esc(p.cands[0].label) + (p.cands.length > 1 ? ' 〜 ' + esc(p.cands[p.cands.length-1].label) : '') + '）' : '') + '</span>' + (p.deadline ? '<span>✉ 締切 ' + esc(fmtD(p.deadline)) + '</span>' : '') + '<span>回答 <b style="color:var(--ink)">' + s.answered + '/' + s.total + '</b>' + (s.total - s.answered ? '（未回答 ' + (s.total - s.answered) + '）' : '') + '</span>' + (best && best.o.length ? '<span>最有力 <b style="color:var(--ink)">' + esc(best.label) + '</b>（○' + best.o.length + '）</span>' : '') + '</div>' +
+      '<div style="font-size:13px;color:var(--sub);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap"><span>📅 候補 ' + p.cands.length + '件' + (p.cands.length ? '（' + esc(p.cands[0].label) + (p.cands.length > 1 ? ' 〜 ' + esc(p.cands[p.cands.length-1].label) : '') + '）' : '') + '</span>' + (p.deadline ? '<span>✉ 締切 ' + esc(fmtD(p.deadline)) + '</span>' : '') + '<span>回答 <b style="color:var(--ink)">' + s.answered + '/' + s.total + '</b>' + (s.total - s.answered ? '（未回答 ' + (s.total - s.answered) + '）' : '') + '</span>' + (best && best.o.length && !best.free ? '<span>最有力 <b style="color:var(--ink)">' + esc(best.label) + '</b>（○' + best.o.length + '）</span>' : '') + '</div>' +
       '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
         '<button class="btn s" data-ptoggle="' + esc(p.id) + '">' + (open ? '集計を閉じる' : '集計を見る') + '</button>' +
         '<a class="btn s" href="' + esc(pollUrl(p.id)) + '" target="_blank" rel="noopener" style="text-decoration:none">回答ページを開く ↗</a>' +
@@ -1883,13 +1900,19 @@ function viewPolls(){
         var pct = s.total ? Math.round(r.o.length / s.total * 100) : 0, pctD = s.total ? Math.round(r.d.length / s.total * 100) : 0;
         var isFixed = (p.fixedList || []).indexOf(r.key) >= 0;
         h += '<div class="prow' + (i === 0 && r.o.length ? ' top' : '') + (isFixed ? ' fixed' : '') + '">' +
-          '<div class="pl"><b>' + esc(r.label) + '</b>' + (isFixed ? '<span class="tag b" style="margin-left:6px">' + (st === '確定' ? '確定' : '採用') + '</span>' : (i === 0 && r.o.length ? '<span class="tag g" style="margin-left:6px">最有力</span>' : '')) + '</div>' +
+          '<div class="pl"><b>' + esc(r.label) + '</b>' + (isFixed ? '<span class="tag b" style="margin-left:6px">' + (st === '確定' ? '確定' : '採用') + '</span>' : (i === 0 && r.o.length && !r.free ? '<span class="tag g" style="margin-left:6px">最有力</span>' : '')) + '</div>' +
           '<div class="pbar"><span class="o" style="width:' + pct + '%"></span><span class="d" style="width:' + pctD + '%"></span></div>' +
           '<div class="pn"><span class="o">○ ' + r.o.length + '</span><span class="d">△ ' + r.d.length + '</span><span class="x">× ' + r.x.length + '</span><span class="muted">未 ' + r.none.length + '</span></div>' +
           '<div class="pw">' + (r.x.length ? '<span><em>×</em>' + r.x.map(function(n){ return pnm(n, r); }).join('、') + '</span>' : '') + (r.d.length ? '<span><em>△</em>' + r.d.map(function(n){ return pnm(n, r); }).join('、') + '</span>' : '') + (r.o.some(function(n){ return r.notes && r.notes[n]; }) ? '<span><em>○</em>' + r.o.filter(function(n){ return r.notes[n]; }).map(function(n){ return pnm(n, r); }).join('、') + '</span>' : '') + '</div>' +
-          (canEdit && st !== '確定' && st !== '取消' ? '<div class="pact">' + (isFixed ? '<button class="btn s" data-padopt="0" data-pkey="' + esc(r.key) + '" data-pid="' + esc(p.id) + '">採用を外す</button>' : '<button class="btn p s" data-padopt="1" data-pkey="' + esc(r.key) + '" data-pid="' + esc(p.id) + '">' + ((p.kind || '会議') === '会議' ? 'この日を採用（会議を作成）' : 'この日を採用') + '</button>') + '</div>' : '') +
+          (canEdit && st !== '確定' && st !== '取消' ? '<div class="pact">' + (isFixed ? '<button class="btn s" data-padopt="0" data-pkey="' + esc(r.key) + '" data-pid="' + esc(p.id) + '">採用を外す</button>' : '<button class="btn p s" data-padopt="1" data-pkey="' + esc(r.key) + '" data-pid="' + esc(p.id) + '">' + (r.free ? 'これを採用' : (p.kind || '会議') === '会議' ? 'この日を採用（会議を作成）' : 'この日を採用') + '</button>') + '</div>' : '') +
           '</div>';
       });
+      if(p.count){ var cr = p.countRows || [], nA = cr.filter(function(x){ return x.result === '出席'; }).length, nX = cr.filter(function(x){ return x.result === '欠席'; }).length;
+        h += '<div style="margin-top:12px;border:1.5px solid #f3c6c4;background:#fef6f5;border-radius:10px;padding:10px 12px"><div style="font-weight:900;color:#b3261e;font-size:14px">' + esc(p.count) + 'の出席率に数えます<span class="muted" style="font-weight:500;font-size:12.5px;margin-left:8px">開催日 ' + esc(fmtD(p.eventDate)) + '　出席 ' + nA + '名／欠席 ' + nX + '名／未回答 ' + (cr.length - nA - nX) + '名</span></div>' +
+          '<div class="muted" style="font-size:12.5px;margin:4px 0 8px">○か△が1つでもあれば出席、全部×なら欠席です。実際とちがう人は、下のボタンで直せます（直した人には「修正」と出ます）。開催日を過ぎても未回答の人は欠席になります。直したあとは「出席状況」のページで「最新に更新」を押してください</div>' +
+          (canEdit ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px">' + cr.map(function(x){ var col = x.result === '出席' ? 'var(--ok)' : x.result === '欠席' ? 'var(--ng)' : 'var(--sub)';
+            return '<div style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px"><span style="flex:1;min-width:0;font-size:13.5px"><b>' + esc(x.name) + '</b> <span style="color:' + col + ';font-weight:700">' + esc(x.result || '未回答') + '</span>' + (x.fix ? ' <span class="tag y" style="font-size:11px">修正</span>' : '') + '</span>' +
+              '<button class="btn s" data-pfix="出席" data-pid="' + esc(p.id) + '" data-pname="' + esc(x.name) + '"' + (x.result === '出席' ? ' disabled' : '') + '>出席</button><button class="btn s" data-pfix="欠席" data-pid="' + esc(p.id) + '" data-pname="' + esc(x.name) + '"' + (x.result === '欠席' ? ' disabled' : '') + '>欠席</button>' + (x.fix ? '<button class="btn s" data-pfix="" data-pid="' + esc(p.id) + '" data-pname="' + esc(x.name) + '" title="回答どおりに戻す">戻す</button>' : '') + '</div>'; }).join('') + '</div>' : '') + '</div>'; }
       if(s.comments.length) h += '<div class="muted" style="font-size:12.5px;margin-top:8px"><b>コメント：</b>' + s.comments.map(function(c){ return esc(c.name) + '「' + esc(c.comment) + '」'; }).join('　') + '</div>';
       var none = s.rows.length ? s.rows[0].none.filter(function(n){ return s.rows.every(function(r){ return r.none.indexOf(n) >= 0; }); }) : [];
       if(none.length) h += '<div class="muted" style="font-size:12.5px;margin-top:6px"><b>未回答（' + none.length + '）：</b>' + none.map(esc).join('、') + '</div>';
@@ -1924,23 +1947,41 @@ function parseCandText(text, defTime){
 function pollForm(p){
   p = p || {};
   var types = (POLLS && POLLS.types) || D.types.map(function(t){ return t.name; });
+  var isItems = !!(p.cands && p.cands.some(function(c){ return c.free; }));
   var candRow = function(c){ return '<div class="pcand" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="date" class="pc_d" value="' + esc(c ? c.date : '') + '" style="flex:1"><input type="time" class="pc_t" value="' + esc(c ? c.time : '') + '" style="width:110px"><button type="button" class="btn s pc_rm" title="この候補を消す">×</button></div>'; };
-  showModal('<div class="mh"><h3>' + (p.id ? '日程調整を編集' : '日程調整を作る') + '</h3><button class="btn s" id="mClose">閉じる</button></div><div class="err" id="mErr"></div><div class="mb">' +
-    '<div class="f wide"><label>タイトル</label><input id="p_title" value="' + esc(p.title || '') + '" placeholder="例：第3回委員会／11月の打合せ"></div>' +
+  showModal('<div class="mh"><h3>' + (p.id ? '日程調整を編集' : '日程調整を作る') + '</h3><button class="btn s" id="mClose">閉じる</button></div><div class="err" id="mErr"></div><div class="mb mform">' + F_LEGEND +
+    fSec('s1', '① 基本', '何の調整か') +
+    '<div class="f wide"><label>タイトル <span class="rq">必須</span></label><input id="p_title" value="' + esc(p.title || '') + '" placeholder="例：第3回委員会／11月の打合せ"></div>' +
     '<div class="f"><label>区分</label><select id="p_kind">' + ((POLLS && POLLS.kinds) || ['会議','委員会・小委員会','渉外','その他']).map(function(k){ return '<option' + ((p.kind || '会議') === k ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select><div class="hint">「会議」だけが確定後に「この日で会議を作成」できます。委員会・小委員会・渉外は日程調整の中で完結</div></div>' +
     (D.projectTab ? '<div class="f"><label>プロジェクト名（任意）</label><input id="p_project" list="projList" value="' + esc(p.project || '') + '" placeholder="例：地区大会準備／○○小委員会"><datalist id="projList">' + projectNames().concat((POLLS && POLLS.projects) || []).filter(function(v,i,a){ return v && a.indexOf(v)===i; }).map(function(x){ return '<option value="' + esc(x) + '">'; }).join('') + '</datalist><div class="hint">同じ名前を付けると一覧でまとめて見られます</div></div>' : '<input type="hidden" id="p_project" value="' + esc(p.project || '') + '">') +
     '<div class="f"><label>主催者</label><input id="p_owner" list="ownerAll" value="' + esc(p.owner || (D.user && D.user.name) || '') + '" placeholder="名簿の氏名"><datalist id="ownerAll">' + (D.members||[]).map(function(m){ return '<option value="' + esc(m['氏名']) + '">'; }).join('') + '</datalist></div>' +
+    F_END + fSec('s2', '② 答えてもらう人と締切', '') +
     '<div class="f"><label>対象（答えてもらう人）</label><select id="p_type"><option value="">名簿の全員</option>' + types.map(function(t){ return '<option' + (p.type === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select><div class="hint">会議種別を選ぶと、名簿でその会議の対象になっている人だけが答えられます</div></div>' +
     '<div class="f"><label>回答締切（任意）</label><input id="p_deadline" type="date" value="' + esc(p.deadline || '') + '"><div class="hint">締切後も「確定」するまでは答え直せます</div></div>' +
-    '<div class="f wide"><label>候補日時</label><div id="pcands">' + ((p.cands && p.cands.length) ? p.cands.map(candRow).join('') : candRow(null) + candRow(null) + candRow(null)) + '</div>' +
+    F_END + '<section class="fs s4" id="p_countSec"' + ((p.kind || '会議') === '渉外' ? '' : ' style="display:none"') + '><h4>出席率（渉外）<small>京都会議・地区大会など、渉外として出席率に数える事業のとき</small></h4><div class="fg">' +
+      '<div class="f wide"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="p_count" style="width:auto"' + (p.count ? ' checked' : '') + '> 渉外の出席率に数える</label><div class="hint">チェックすると、○か△が1つでもある人を「渉外に出席」として出席状況に数えます（全部×は欠席）。終わったあと、集計の画面で1人ずつ直せます。チェックの付け外しは、あとからでもできます</div></div>' +
+      '<div class="f" id="p_eventBox"' + (p.count ? '' : ' style="display:none"') + '><label>開催日 <span class="rq">必須</span></label><input id="p_eventDate" type="date" value="' + esc(p.eventDate || '') + '"><div class="hint">事業の日（何日かあるときは初日）。この日を過ぎると、出席率に入ります</div></div>' +
+    '</div></section>' + fSec('s3', '③ 聞くこと', '日にちの候補か、項目ごとの出欠か') +
+    '<div class="f wide"><label>聞き方 <span class="rq">必須</span></label><div style="display:flex;gap:18px;flex-wrap:wrap;padding:4px 0"><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400;font-size:14px;color:var(--ink)"><input type="radio" name="p_mode" value="date" style="width:auto"' + (isItems ? '' : ' checked') + '> 日にちの候補（いつが空いているか）</label><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-weight:400;font-size:14px;color:var(--ink)"><input type="radio" name="p_mode" value="items" style="width:auto"' + (isItems ? ' checked' : '') + '> 項目ごとの出欠（京都会議・LOMナイト・宿泊など）</label></div></div>' +
+    '<div class="f wide" id="p_itemsBox"' + (isItems ? '' : ' style="display:none"') + '><label>項目（1行に1つ）</label><textarea id="p_items" style="min-height:120px" placeholder="例：\n1/23 京都会議\n1/23 LOMナイト\n1/23 宿泊\n1/24 京都会議">' + esc(isItems ? p.cands.map(function(c){ return c.label; }).join('\n') : '') + '</textarea><div class="hint">1行が1つの項目になり、それぞれ ○△× で答えてもらえます。入れた順のまま並びます</div></div>' +
+    '<div class="f wide" id="p_dateBox"' + (isItems ? ' style="display:none"' : '') + '><label>候補日時</label><div id="pcands">' + ((p.cands && p.cands.length) ? p.cands.map(candRow).join('') : candRow(null) + candRow(null) + candRow(null)) + '</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn s" id="pc_add">＋ 候補を追加</button><button type="button" class="btn s" id="pc_next">＋ 翌日</button><button type="button" class="btn s" id="pc_week">＋ 1週間後</button><button type="button" class="btn s" id="pc_4w" title="最後の候補と同じ曜日・時刻で、1週間おきに4つ足します">＋ 毎週（4回分）</button></div>' +
       '<div class="hint">時刻は空欄でもOK（日付だけの候補になります）。同じ日時は1つにまとまります</div>' +
       '<details style="margin-top:6px"><summary style="font-size:12px;color:var(--muted);cursor:pointer">候補が多いとき：日付の書かれた文章を貼り付けて一気に追加（調整さん・LINEの文面など）</summary>' +
         '<textarea id="pc_text" style="min-height:70px;margin-top:6px;font-size:13px" placeholder="1行に1つ。例：\n11/2 19:30\n11/9(月) 19:30〜\n12月1日 19時半\n（時刻がない行は直前の時刻を使います）"></textarea>' +
         '<div style="display:flex;gap:8px;align-items:center;margin-top:4px"><button type="button" class="btn s" id="pc_parse">候補に追加</button><span class="hint" id="pc_pinfo" style="margin:0"></span></div></details></div>' +
+    F_END + fSec('s6', '④ 備考', '回答ページに出ます（メンバーに見えます）') +
     '<div class="f wide"><label>備考（回答ページに表示）</label><textarea id="p_note" style="min-height:60px">' + esc(p.note || '') + '</textarea></div>' +
-    '</div><div class="mf"><button class="btn" id="mCancel">キャンセル</button><button class="btn p" id="mSave">保存</button></div>');
+    F_END + '</div><div class="mf"><button class="btn" id="mCancel">キャンセル</button><button class="btn p" id="mSave">保存</button></div>');
   var box = document.getElementById('pcands');
+  // 渉外のとき：出席率の欄を出す。タイトルに決まった事業名（設定「渉外でカウントする事業」）が入っていれば、自動でチェック（手で変えたあとは触らない）
+  (function(){ var kd = document.getElementById('p_kind'), ck = document.getElementById('p_count'), tl = document.getElementById('p_title'), sc = document.getElementById('p_countSec'), eb = document.getElementById('p_eventBox'); if(!kd || !ck) return;
+    var touched = !!p.id, names = (POLLS && POLLS.countNames) || [];
+    var sync = function(){ var isS = kd.value === '渉外'; sc.style.display = isS ? '' : 'none';
+      if(isS && !touched){ var t = tl.value; ck.checked = names.some(function(n){ return n && t.indexOf(n) >= 0; }); }
+      eb.style.display = (isS && ck.checked) ? '' : 'none'; };
+    kd.addEventListener('change', sync); tl.addEventListener('input', sync); ck.addEventListener('change', function(){ touched = true; sync(); }); sync(); })();
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=p_mode]'), function(r){ r.onchange = function(){ var it = r.value === 'items' && r.checked; if(!r.checked) return; document.getElementById('p_itemsBox').style.display = it ? '' : 'none'; document.getElementById('p_dateBox').style.display = it ? 'none' : ''; }; });
   var bindRm = function(){ Array.prototype.forEach.call(box.querySelectorAll('.pc_rm'), function(b){ b.onclick = function(){ if(box.querySelectorAll('.pcand').length > 1) b.closest('.pcand').remove(); else { b.closest('.pcand').querySelector('.pc_d').value = ''; } }; }); };
   bindRm();
   var lastRow = function(){ var rows = box.querySelectorAll('.pcand'); for(var i = rows.length - 1; i >= 0; i--){ if(rows[i].querySelector('.pc_d').value) return rows[i]; } return null; };
@@ -1967,13 +2008,17 @@ function pollForm(p){
     else { info.textContent = added + '件 追加しました' + (skipped ? '（同じ日時 ' + skipped + '件はまとめました）' : ''); ta.value = ''; }
   };
   document.getElementById('mSave').onclick = function(){
-    var cands = Array.prototype.map.call(box.querySelectorAll('.pcand'), function(r){ var d = r.querySelector('.pc_d').value, t = r.querySelector('.pc_t').value; return d ? d + (t ? ' ' + t : '') : ''; }).filter(Boolean);
+    var itemsMode = (document.querySelector('input[name=p_mode]:checked') || {}).value === 'items';
+    var cands = itemsMode
+      ? document.getElementById('p_items').value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean)
+      : Array.prototype.map.call(box.querySelectorAll('.pcand'), function(r){ var d = r.querySelector('.pc_d').value, t = r.querySelector('.pc_t').value; return d ? d + (t ? ' ' + t : '') : ''; }).filter(Boolean);
     if(!document.getElementById('p_title').value.trim()) return showErr('タイトルを入れてください');
-    if(!cands.length) return showErr('候補日を1つ以上入れてください');
+    if(!cands.length) return showErr(itemsMode ? '項目を1つ以上入れてください（1行に1つ）' : '候補日を1つ以上入れてください');
+    if(document.getElementById('p_kind').value === '渉外' && document.getElementById('p_count').checked && !document.getElementById('p_eventDate').value) return showErr('出席率に数えるときは、開催日を入れてください');
     busy(true);
     api().withSuccessHandler(function(r){ busy(false); POLLS = r; closeModal(true); rerender('polls', viewPolls); toast('保存しました'); })
       .withFailureHandler(function(e){ busy(false); showErr(e.message); })
-      .adminPollSave(TOKEN, { id: p.id || '', title: document.getElementById('p_title').value, kind: document.getElementById('p_kind').value, project: document.getElementById('p_project').value, owner: document.getElementById('p_owner').value, type: document.getElementById('p_type').value, deadline: document.getElementById('p_deadline').value, note: document.getElementById('p_note').value, cands: cands });
+      .adminPollSave(TOKEN, { id: p.id || '', title: document.getElementById('p_title').value, kind: document.getElementById('p_kind').value, project: document.getElementById('p_project').value, owner: document.getElementById('p_owner').value, type: document.getElementById('p_type').value, deadline: document.getElementById('p_deadline').value, note: document.getElementById('p_note').value, cands: cands, count: (document.getElementById('p_kind').value === '渉外' && document.getElementById('p_count').checked) ? '渉外' : '', eventDate: document.getElementById('p_eventDate').value });
   };
 }
 function bindPolls(){
@@ -1988,12 +2033,14 @@ function bindPolls(){
     var msg = st === '取消' ? 'この日程調整を取り消します。回答は残りますが、閲覧ページには出なくなります。' : st === '締切' ? '受付を締め切ります。閲覧ページでは「締切」と表示され、答え直しはできます。' : st === '確定' ? '採用した日（' + (pp.fixedLabel || '') + '）で確定します。確定すると答え直しはできなくなります。' : '受付中に戻します。';
     confirmBox(st === '取消' ? '取り消しますか？' : st === '締切' ? '締め切りますか？' : st === '確定' ? '確定しますか？' : '受付中に戻しますか？', msg, function(){ busy(true); api().withSuccessHandler(function(r){ busy(false); closeModal(true); POLLS = r; rerender('polls', viewPolls); toast('変更しました'); }).withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminPollState(TOKEN, id, st, ''); }, st === '取消');
   }; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pfix]'), function(b){ b.onclick = function(){ var id = b.dataset.pid; b.disabled = true;
+    api().withSuccessHandler(function(r){ POLLS = r; POLL_OPEN[id] = true; rerender('polls', viewPolls); toast('直しました。「出席状況」のページで「最新に更新」を押すと反映されます'); }).withFailureHandler(function(e){ b.disabled = false; toast('エラー：' + e.message); }).adminPollFix(TOKEN, id, b.dataset.pname, b.dataset.pfix); }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-padopt]'), function(b){ b.onclick = function(){
     var key = b.dataset.pkey, id = b.dataset.pid, on = b.dataset.padopt === '1', p = POLLS.polls.filter(function(x){ return x.id === id; })[0]; if(!p) return;
     var c = p.cands.filter(function(x){ return x.key === key; })[0] || {};
     var isMeeting = (p.kind || '会議') === '会議';
     b.disabled = true;
-    api().withSuccessHandler(function(r){ POLLS = r; POLL_OPEN[id] = true; rerender('polls', viewPolls); toast(on ? '採用しました' : '採用を外しました'); if(on && isMeeting) openMeeting(0, { '会議種別': p.type || (D.types[0] ? D.types[0].name : ''), '会議名': p.title + ((p.fixedList||[]).length ? '（' + ((p.fixedList||[]).length + 1) + '）' : ''), '開催日': c.date || '', '開始時刻': c.time || '', 'プロジェクト': p.project || '', '備考': '' }); })
+    api().withSuccessHandler(function(r){ POLLS = r; POLL_OPEN[id] = true; rerender('polls', viewPolls); toast(on ? '採用しました' : '採用を外しました'); if(on && isMeeting && c.date) openMeeting(0, { '会議種別': p.type || (D.types[0] ? D.types[0].name : ''), '会議名': p.title + ((p.fixedList||[]).length ? '（' + ((p.fixedList||[]).length + 1) + '）' : ''), '開催日': c.date || '', '開始時刻': c.time || '', 'プロジェクト': p.project || '', '備考': '' }); })
       .withFailureHandler(function(e){ b.disabled = false; toast('エラー：' + e.message); }).adminPollAdopt(TOKEN, id, key, on);
   }; });
   Array.prototype.forEach.call(document.querySelectorAll('[data-pdel]'), function(b){ b.onclick = function(){ var id = b.dataset.pdel; confirmBox('削除しますか？', 'この日程調整と、みんなの回答を消します。元に戻せません。', function(){ busy(true); api().withSuccessHandler(function(r){ busy(false); closeModal(true); POLLS = r; rerender('polls', viewPolls); toast('削除しました'); }).withFailureHandler(function(e){ busy(false); showErr(e.message); }).adminPollDelete(TOKEN, id); }, true); }; });
@@ -2026,15 +2073,20 @@ function viewVenues(){
 function venueForm(v){
   v = v || {};
   var f = function(label, key, extra){ return '<div class="f' + (extra&&extra.wide?' wide':'') + '"><label>' + label + '</label><input id="v_' + key + '" value="' + esc(v[key]||'') + '"' + (extra&&extra.ph?' placeholder="'+esc(extra.ph)+'"':'') + '></div>'; };
-  showModal('<div class="mh"><h3>' + (v._row ? '候補を編集' : '候補を追加') + '</h3><button class="btn s" id="mClose">閉じる</button></div><div class="err" id="mErr"></div><div class="mb">' +
-    f('店名', 'name', {ph:'例：創作焼肉 牛の匠', wide:true}) +
-    f('エリア', 'area', {ph:'例：高松・瓦町'}) + f('電話', 'tel') +
-    f('住所', 'address', {wide:true}) + f('URL（管理用：コース・金額のページ可）', 'url', {wide:true}) + f('公開URL（閲覧ページの「お店のサイト」に使う。空欄なら管理用URLから店のトップページを自動で出す）', 'publicUrl', {wide:true, ph:'例：https://tabelog.com/kagawa/.../12345678/（金額の出ないページ）'}) +
+  showModal('<div class="mh"><h3>' + (v._row ? '候補を編集' : '候補を追加') + '</h3><button class="btn s" id="mClose">閉じる</button></div><div class="err" id="mErr"></div><div class="mb mform">' + F_LEGEND +
+    fSec('s1', '① お店', '') +
+    f('店名 <span class="rq">必須</span>', 'name', {ph:'例：創作焼肉 牛の匠', wide:true}) +
+    f('エリア', 'area', {ph:'例：高松・瓦町'}) + f('住所（地図リンク用）', 'address', {wide:true, ph:'例：高松市鍛冶屋町4-3'}) + f('電話', 'tel', {ph:'例：087-000-0000'}) +
+    F_END + fSec('s5', '② お店のページ', '') +
+    f('公開URL（メンバーに見せるお店のサイト）', 'publicUrl', {wide:true, ph:'例：https://tabelog.com/kagawa/.../12345678/（金額の出ないページ）'}) +
+    f('管理用URL（コース・金額のページ。メンバーには出しません）', 'url', {wide:true, ph:'空欄でもOK'}) +
+    F_END + fSec('s2', '③ 目安', '') +
     f('予算目安', 'budget', {ph:'例：5,000円／人'}) + f('人数目安', 'capacity', {ph:'例：20〜40名'}) +
     '<div class="f"><label>個室</label><select id="v_room"><option value="">不明</option><option' + (v.room==='有'?' selected':'') + '>有</option><option' + (v.room==='無'?' selected':'') + '>無</option></select></div>' +
     '<div class="f"><label>評価</label><select id="v_rating"><option value="">—</option>' + [1,2,3,4,5].map(function(n){ return '<option value="' + n + '"' + (v.rating==n?' selected':'') + '>' + '★'.repeat(n) + '</option>'; }).join('') + '</select></div>' +
+    F_END + fSec('s6', '④ メモ・引継ぎ', '') +
     '<div class="f wide"><label>メモ・感想（料理、雰囲気、注意点など）</label><textarea id="v_memo" style="min-height:80px">' + esc(v.memo||'') + '</textarea></div>' +
-    '<div class="f wide"><label>引継ぎ（次年度へ：予約の取り方、担当者、値段交渉、良かった点・困った点）</label><textarea id="v_handover" style="min-height:80px">' + esc(v.handover||'') + '</textarea></div></div>' +
+    '<div class="f wide"><label>引継ぎ（次年度へ：予約の取り方、担当者、値段交渉、良かった点・困った点）</label><textarea id="v_handover" style="min-height:80px">' + esc(v.handover||'') + '</textarea></div>' + F_END + '</div>' +
     '<div class="mf"><button class="btn" id="mCancel">キャンセル</button><button class="btn p" id="mSave">保存</button></div>');
   document.getElementById('mSave').onclick = function(){
     busy(true);
