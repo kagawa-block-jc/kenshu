@@ -174,7 +174,7 @@ window.google = { script: { run: (function(){
   }
   return { withSuccessHandler: function(f){ return mk().withSuccessHandler(f); }, withFailureHandler: function(f){ return mk().withFailureHandler(f); } };
 })() } };
-var PAGE_VERSION = '2026-12-22-38';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
+var PAGE_VERSION = '2026-12-22-39';   // 版の印（管理ページ「ページURL」の「更新の確認」で照らし合わせる）
 var ORG = {};
 var INIT = null;
 function groupOf(p){ if(ORG.kind === 'ブロック') return p.kubun === 'ブロック役員' ? 'ブロック役員' : '各LOM 理事長・専務'; return String(p.kubun || '').trim() || '委員'; }
@@ -362,6 +362,19 @@ function render(){
   var moreL = S.name ? moreOf(m, S.name) : [];
   if(moreL.length) h += '<div style="border:1.5px solid #f0d9a0;background:#fff8e6;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.65"><b style="color:#b8860b">追加あり：' + esc(moreL.join('・')) + '</b>' + (m.addNote ? '<br>' + esc(m.addNote).replace(/\n/g, '<br>') : '') + '<br><span style="color:var(--muted);font-size:13px">前に答えた分は入っています。足された分だけ選んで、もう一度送信してください</span></div>';
   var evMulti = evs.length >= 2 && ORG.kind === '委員会';   // ブロックは今までどおり（行事ごとのボタン）。委員会だけ ○△× にまとめる
+  // 委員会で行事が付いた会議：名前を選ぶまでは、出欠のボタンを出さない（選ぶ前と後で欄の形が変わって、迷わせるため）。何を答えるかだけ先に見せる
+  var waitName = ORG.kind === '委員会' && !S.name && ((m.events || []).length >= 1);
+  if(waitName){
+    var pv = (m.events || []).map(function(e){ return { name: e.name, time: e.time || '', t: toMin(e.time) }; });
+    pv.push({ name: m.type || '会議', time: m.time ? m.time + '〜' : '', t: mt0 });
+    if(hasParty) pv.push({ name: m.partyName || '懇親会', time: m.partyTime || '', t: toMin(m.partyTime) === null ? 9998 : toMin(m.partyTime) });
+    pv.sort(function(a, b){ return (a.t === null ? 9999 : a.t) - (b.t === null ? 9999 : b.t); });
+    h += '<div class="step"><div class="h"><span class="n">' + nn() + '</span><span class="t">出欠</span><span class="req">必須</span></div>' +
+      '<div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px 16px;background:#fafbfd"><b style="display:block;font-size:15px;margin-bottom:8px">上でお名前を選ぶと、ここに出欠の欄が出ます</b>' +
+      '<div style="font-size:13px;color:var(--muted);margin-bottom:6px">答えるもの（あなたが対象のものだけ出ます）</div>' +
+      pv.map(function(r){ return '<div style="display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px"><b style="flex:1">' + esc(r.name) + '</b><span style="color:var(--muted);font-size:13px">' + esc(r.time) + '</span></div>'; }).join('') + '</div></div>';
+  }
+  var hideAP = evMulti || waitName;
   if(evMulti){
     var MK_SVG = function(mk, sz){ var s = sz || 20, a = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto" aria-hidden="true">';
       return mk === '○' ? a + '<circle cx="10" cy="10" r="6.8"/></svg>' : mk === '△' ? a + '<path d="M10 3.6 17 16H3z"/></svg>' : mk === '×' ? a + '<path d="M4.6 4.6l10.8 10.8M15.4 4.6 4.6 15.4"/></svg>' : mk; };   // ○△× は字ではなく図で描く（字だと大きさがそろわないため）
@@ -388,8 +401,8 @@ function render(){
       (/例会/.test(mainName) ? '' : '<button type="button" id="evOther" style="margin-top:10px;border:0;background:none;color:var(--blue);font:inherit;font-size:13px;font-weight:700;text-decoration:underline;padding:6px 0;cursor:pointer">' + esc(mainName) + 'に、ZOOMで出るときは、ここを押す</button>') + '</div>';   // 例会にはZOOM参加がないので、リンクを出さない
 
   } else h += evBefore.map(evStep).join('');
-  var n3 = evMulti ? '' : nn();
-  h += '<div class="step" data-need="attend" id="stepAttend"' + (evMulti ? ' style="display:none"' : '') + '><div class="h"><span class="n">' + n3 + '</span><span class="t">' + (evMulti ? esc(m.type || '会議') + 'に、ZOOMで出るとき' : '会議の出欠') + '</span><span class="req">必須</span></div><div class="grid">' +
+  var n3 = hideAP ? '' : nn();
+  h += '<div class="step" data-need="attend" id="stepAttend"' + (hideAP ? ' style="display:none"' : '') + '><div class="h"><span class="n">' + n3 + '</span><span class="t">' + (evMulti ? esc(m.type || '会議') + 'に、ZOOMで出るとき' : '会議の出欠') + '</span><span class="req">必須</span></div><div class="grid">' +
        btn('attend','出席','') + btn('attend','遅参','') + btn('attend','出席（ZOOM）','zoom','ZOOM') +
        btn('attend','公職','koshoku','公職') + btn('attend','欠席','absent') + btn('attend','未定','pending') +
        (ORG.kind === '委員会' ? '' : btn('attend','代理出席','', '代理')) +   // 委員会には代理がないので出さない
@@ -403,9 +416,9 @@ function render(){
   h += (evMulti ? '' : evAfter.map(evStep).join(''));
 
   // 4 懇親会
-  var n4 = (hasParty && !evMulti) ? nn() : '';
+  var n4 = (hasParty && !hideAP) ? nn() : '';
   if(hasParty){
-    h += '<div class="step" data-need="party"' + (evMulti ? ' style="display:none"' : '') + '><div class="h"><span class="n">' + n4 + '</span><span class="t">' + esc(m.partyName || '懇親会') + 'の出欠</span><span class="req">必須</span></div><div class="grid">' +
+    h += '<div class="step" data-need="party"' + (hideAP ? ' style="display:none"' : '') + '><div class="h"><span class="n">' + n4 + '</span><span class="t">' + esc(m.partyName || '懇親会') + 'の出欠</span><span class="req">必須</span></div><div class="grid">' +
          btn('party','出席','') + btn('party','遅参','') + btn('party','欠席','absent') + btn('party','未定','pending') + (ORG.kind === '委員会' ? '' : btn('party','代理出席','', '代理')) +
          '</div>' + (m.partyFee > 0 ? '<div class="current">' + esc(m.partyName || '懇親会') + '費 ¥' + Number(m.partyFee).toLocaleString('ja-JP') + '（当日集金）</div>' : '') + '</div>';
   }
